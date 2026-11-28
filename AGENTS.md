@@ -34,6 +34,8 @@ Before using those PNGs as a reference, measure which tool produced them. The wo
 
 Backup made 2026-11-28 before handoff: `$HOME/Downloads/slope-clean-up/hand-edited-phase2-reference-2026-11-28/` holds the 8 hand-edited PNGs plus a verified `SHA256SUMS`. Use the backup, not the working directory, when the reference must stay byte-exact.
 
+The follow-up instruction (2026-11-28) is an iterative tuning task, recorded verbatim: "process the original again, do the phase I (preserve this to reset later) and II, and then compare the ouput of current II result to MY hand-edited, go back (reset back) to phase I and adjust the phase II fuzzy-logic until the phase II result is 'near' (no need to be exact) with my hand-edited result (repeat until it's about 80 to 90% close to my output)". Do not treat the hand-edited output PNGs as a byte-exact oracle to copy; they are the similarity target. Keep Phase I output as the reset state and tune only Phase II logic. This task supersedes the paused signed-off publish for now.
+
 ## Bias `if...else...` and ternaries toward `match` (user directive 2026-11-26)
 
 @me interrupted the in-flight slope conversion work at the `return` in
