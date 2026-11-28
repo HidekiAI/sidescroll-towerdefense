@@ -62,6 +62,8 @@ Only `grass-0.15` was deduped: `bash /tmp/user/1000/opencode/sstd-dedup-tiles.sh
 
 Three process slips were caught in-session before any tile was deleted: scope drift that would also have deduped `grass-0.45`, fixed-offset `awk` parsing that broke on the mixed `[  0]` / `[242]` index widths in the importer log, and `local readonly` in the Bash script, which declares a local named `readonly` instead of the intended variable. The script was corrected to strip the bracketed index before splitting fields and to use `local -r`; the first failed run renamed and deleted nothing. Open decisions are unchanged: #239 (two-phase slope source-art preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay OPEN; ask @me whether threshold 0.15 is approved as production output and whether to close #239.
 
+**2026-11-28 prime goal set (newest, supersedes the "ask @me" line in the preceding entry).** @me set the current prime goal until accomplished: `ART -> cleanup ART -> DATA (Rust) -> GDScript (game) data -> visual`. Recorded in `AGENTS.md` as a workspace-local goal. The two decisions from the preceding entry are held, not decided: threshold `0.15` on `tileset_1-0.png` stays unapproved, and #239 (two-phase slope source-art preprocessing) stays OPEN; #260 (auto-bounding detects 1-4 px pitches) also stays OPEN. Next move is to plan the pipeline stage by stage from art cleanup to visual rendering, ticket-first before any implementation.
+
 **2026-11-26 FINAL IMPLEMENTATION STATE (superseded by the terminal paragraph above; retained as history).**
 Objective: implement #178 (grass slope conversion tool) and #239 (two-phase slope source-art
 preprocessing) on implementation branch `local/feat/slope-preprocess` (base local `trunk`

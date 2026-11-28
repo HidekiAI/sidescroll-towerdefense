@@ -16,6 +16,14 @@ file — a session started here must still get the full process contract.
 Workspace-level orientation (the two-repo layout, branch topology) lives one level up in
 `SSTD/AGENTS.md`. Session state of record lives in `docs/SESSION-CHECKPOINT.md`.
 
+## Prime goal until accomplished (2026-11-28)
+
+@me set the current SSTD prime goal as `ART -> cleanup ART -> DATA (Rust) -> GDScript (game) data -> visual`. Recorded here so a cold-start session resumes against that pipeline instead of the parked slope-tool decisions.
+
+Intended stage ownership: source and cleaned sheets live under `editor/assets/samples/`; cleanup and import tools live in `tools/`; Rust emits masks and metadata JSONC; the committed `editor/default_package/` plus tile resources are the GDScript-side data contract; the editor and game rendering layer turns that data into visuals. This is a workspace-local goal, not a global rule.
+
+It does not close #239 (two-phase slope source-art preprocessing), #260 (auto-bounding detects 1-4 px pitches), or approve threshold `0.15` on `tileset_1-0.png` as production output; those remain held.
+
 ## Bias `if...else...` and ternaries toward `match` (user directive 2026-11-26)
 
 @me interrupted the in-flight slope conversion work at the `return` in
