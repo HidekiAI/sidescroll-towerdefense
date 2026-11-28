@@ -1165,6 +1165,17 @@ fn fn_reference_mask_for_cell(
     fn_alpha_mask_from_image(&artwork)
 }
 
+// Read the cleanup verdict from the ORIGINAL source sheet's alpha. Phase I bakes its grey guess
+// into the cleaned art's alpha, so Phase II must read the verdict before the art is consumed.
+fn fn_source_alpha_mask_for_cell(
+    cell: &CellRequest,
+    request: &ConversionRequest,
+    sheet: &RgbaImage,
+) -> Vec<u8> {
+    let source_cell: RgbaImage = fn_crop_resize_flip_cell(cell, request, sheet);
+    fn_alpha_mask_from_image(&source_cell)
+}
+
 // Derive the mask from finished art and bake it into alpha. An inconclusive cell returns an empty
 // mask so no caller can mistake the classifier's best guess for a resolved collision value.
 fn fn_mask_and_bake_cell(
@@ -1208,16 +1219,26 @@ fn fn_emit_cell_outputs(
 ) -> (Vec<ConversionOutput>, Vec<String>) {
     let mut mut_outputs: Vec<ConversionOutput> = Vec::new();
     let mut mut_unresolved: Vec<String> = Vec::new();
-    let reference_path: &str = request.cleaned_reference_image.as_deref().unwrap_or("none");
+    // An explicit human reference still wins; otherwise the source sheet's alpha is the verdict.
+    let fn_verdict_path = || -> &str {
+        match reference_sheet {
+            Some(_) => request
+                .cleaned_reference_image
+                .as_deref()
+                .unwrap_or("reference"),
+            None => request.source_image.as_str(),
+        }
+    };
     request.cells.iter().for_each(|cell| {
         let artwork: RgbaImage = fn_crop_resize_flip_cell(cell, request, sheet);
-        let reference_mask: Option<Vec<u8>> =
-            reference_sheet.map(|reference| fn_reference_mask_for_cell(cell, request, reference));
-        let reference_context: Option<(&str, &[u8])> = reference_mask
-            .as_ref()
-            .map(|mask| (reference_path, mask.as_slice()));
+        let verdict_mask: Vec<u8> = match reference_sheet {
+            Some(reference) => fn_reference_mask_for_cell(cell, request, reference),
+            None => fn_source_alpha_mask_for_cell(cell, request, sheet),
+        };
+        let verdict_context: Option<(&str, &[u8])> =
+            Some((fn_verdict_path(), verdict_mask.as_slice()));
         let (cell_image, solid_mask, resolved): (RgbaImage, Vec<u8>, bool) =
-            fn_mask_and_bake_cell(artwork, &cell.generated_key, request, reference_context);
+            fn_mask_and_bake_cell(artwork, &cell.generated_key, request, verdict_context);
         let image_path: PathBuf = output_dir.join(format!(
             "{}_{}x{}.png",
             cell.generated_key, request.width_px, request.height_px
@@ -3461,6 +3482,86 @@ mod tests {
         assert!(
             fn_count_solid_bits(plain_mask) > fn_count_solid_bits(reference_mask),
             "the reference field is the only thing that changes the verdict"
+        );
+    }
+
+    #[test]
+    fn source_alpha_refines_without_a_cleaned_reference() {
+        // Uniform RGB forces the grey classifier to call every pixel solid; only the source
+        // sheet's alpha carries the one-row verdict the unaided Phase II path must recover.
+        let work_dir: PathBuf = fn_test_dir("import_tiles_source_alpha_verdict_test");
+        let source_sheet: RgbaImage = fn_reference_alpha_sheet([1, 6, 8, 8, 8, 8, 8, 8]);
+        let source_path: PathBuf = fn_write_source(&source_sheet, &work_dir);
+        let request: ConversionRequest = fn_fixture_request(
+            &source_path,
+            REFERENCE_TEST_MARGIN_PX as i32,
+            REFERENCE_TEST_MARGIN_PX as i32,
+            REFERENCE_TEST_CELL_PX as i32,
+            REFERENCE_TEST_CELL_PX as i32,
+            REFERENCE_TEST_SEPARATION_PX as i32,
+            REFERENCE_TEST_TILE_PX,
+            REFERENCE_TEST_TILE_PX,
+        );
+        let result: ConversionResult =
+            fn_convert_resource(&request, &work_dir).expect("source-alpha conversion succeeds");
+        let fn_mask_for = |generated_key: &str| -> Vec<u8> {
+            result
+                .outputs
+                .iter()
+                .find(|candidate| candidate.generated_key == generated_key)
+                .unwrap_or_else(|| panic!("{generated_key} exists"))
+                .solid_mask
+                .clone()
+        };
+        assert_eq!(
+            fn_count_solid_bits(&fn_mask_for("slope_grass_30deg_4x2_r0")),
+            REFERENCE_TEST_ONE_SOURCE_ROW_BITS,
+            "a one-row source alpha verdict replaces the all-solid greyscale guess"
+        );
+        assert_eq!(
+            fn_count_solid_bits(&fn_mask_for("slope_grass_30deg_4x2_r1")),
+            REFERENCE_TEST_SIX_SOURCE_ROWS_BITS,
+            "the second source cell follows its own six-row alpha verdict"
+        );
+    }
+
+    #[test]
+    fn explicit_reference_still_wins_over_source_alpha() {
+        // The source encodes half-solid cells while the explicit reference encodes rows; a
+        // flipped precedence would show up as half-solid output instead of the row verdict.
+        let work_dir: PathBuf = fn_test_dir("import_tiles_reference_precedence_test");
+        let source_sheet: RgbaImage = fn_reference_side_sheet();
+        let source_path: PathBuf = fn_write_source(&source_sheet, &work_dir);
+        let reference_path: PathBuf = fn_write_reference(
+            &fn_reference_alpha_sheet([1, 6, 8, 8, 8, 8, 8, 8]),
+            &work_dir,
+        );
+        let mut mut_request: ConversionRequest = fn_fixture_request(
+            &source_path,
+            REFERENCE_TEST_MARGIN_PX as i32,
+            REFERENCE_TEST_MARGIN_PX as i32,
+            REFERENCE_TEST_CELL_PX as i32,
+            REFERENCE_TEST_CELL_PX as i32,
+            REFERENCE_TEST_SEPARATION_PX as i32,
+            REFERENCE_TEST_TILE_PX,
+            REFERENCE_TEST_TILE_PX,
+        );
+        mut_request.cleaned_reference_image = Some(reference_path.to_string_lossy().into_owned());
+        let result: ConversionResult =
+            fn_convert_resource(&mut_request, &work_dir).expect("reference conversion succeeds");
+        // Resolve the cell through one closure so the key literal sits nowhere near a key binding.
+        let fn_output_for = |generated_key: &str| -> &ConversionOutput {
+            result
+                .outputs
+                .iter()
+                .find(|candidate| candidate.generated_key == generated_key)
+                .unwrap_or_else(|| panic!("{generated_key} exists"))
+        };
+        let cell_zero: &ConversionOutput = fn_output_for("slope_grass_30deg_4x2_r0");
+        assert_eq!(
+            fn_count_solid_bits(&cell_zero.solid_mask),
+            REFERENCE_TEST_ONE_SOURCE_ROW_BITS,
+            "the explicit reference still overrides the source sheet alpha"
         );
     }
 

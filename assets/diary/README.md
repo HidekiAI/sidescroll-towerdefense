@@ -15,10 +15,15 @@ not build output.
 | `phase2-tuning-2026-11-28-baseline-diff-mask.png` | 2026-11-28 | Thresholded alpha difference between the target sheet and the Phase II baseline sheet, scaled 4x; light means the two differ in either direction. |
 | `phase2-tuning-2026-11-28-phase2-no-ref-baseline-128x64.png` | 2026-11-28 | The eight signed-off-geometry output tiles from a run with `cleaned_reference_image` removed, in reading order. This is the starting point for the fuzzy-logic tuning and the sheet @me chose for the later world.zip TileSet task. |
 | `phase2-tuning-2026-11-28-no-ref-triptych.png` | 2026-11-28 | Target, Phase I reset, no-reference Phase II side by side in that order, each scaled 4x. The comparison @me reviewed before asking for the TileSet task. |
+| `phase2-tuning-2026-11-28-phase2-tuned-no-ref-128x64.png` | 2026-11-28 | The eight Phase II tiles after the source-alpha verdict change, same signed-off geometry, still with no hand-edited reference. 82.7% per-cell match. |
+| `phase2-tuning-2026-11-28-tuned-triptych.png` | 2026-11-28 | Target, Phase I reset, tuned no-reference sheet side by side in that order, each scaled 4x. |
+| `phase2-tuning-2026-11-28-tuned-diff-mask.png` | 2026-11-28 | Thresholded alpha difference between the target sheet and the tuned sheet, scaled 4x; light means the two differ in either direction. |
 
 The montage was rendered from tracked tile PNGs and the cell crop from the tracked source sheet,
 so both can be regenerated without anything under `/tmp`. The 2026-11-28 images were built from
 the verified backup and the two preserved run directories; their exact inputs and the measurement
 ambiguity found while building them are recorded in
-[2026-11-28-phase2-similarity-baseline.md](2026-11-28-phase2-similarity-baseline.md). The agent
-that generated them did not visually inspect the pixels.
+[2026-11-28-phase2-similarity-baseline.md](2026-11-28-phase2-similarity-baseline.md). The tuned
+images and their per-cell measurements are recorded in
+[2026-11-28-phase2-tuned-source-alpha.md](2026-11-28-phase2-tuned-source-alpha.md). The agent that
+generated them did not visually inspect the pixels.
