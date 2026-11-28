@@ -13,6 +13,8 @@ not build output.
 | `phase2-tuning-2026-11-28-phase2-baseline-128x64.png` | 2026-11-28 | The eight signed-off right-facing Phase II tiles from `$HOME/Downloads/slope-clean-up/fixed-source-final/out/`, in reading order. |
 | `phase2-tuning-2026-11-28-baseline-triptych.png` | 2026-11-28 | Target, Phase I reset, Phase II baseline side by side in that order, each scaled 4x. |
 | `phase2-tuning-2026-11-28-baseline-diff-mask.png` | 2026-11-28 | Thresholded alpha difference between the target sheet and the Phase II baseline sheet, scaled 4x; light means the two differ in either direction. |
+| `phase2-tuning-2026-11-28-phase2-no-ref-baseline-128x64.png` | 2026-11-28 | The eight signed-off-geometry output tiles from a run with `cleaned_reference_image` removed, in reading order. This is the starting point for the fuzzy-logic tuning and the sheet @me chose for the later world.zip TileSet task. |
+| `phase2-tuning-2026-11-28-no-ref-triptych.png` | 2026-11-28 | Target, Phase I reset, no-reference Phase II side by side in that order, each scaled 4x. The comparison @me reviewed before asking for the TileSet task. |
 
 The montage was rendered from tracked tile PNGs and the cell crop from the tracked source sheet,
 so both can be regenerated without anything under `/tmp`. The 2026-11-28 images were built from
