@@ -32,6 +32,8 @@ Scope: the hand-edited PNGs in that directory are the human-authored reference f
 
 Before using those PNGs as a reference, measure which tool produced them. The workspace already records that the generic importer crops a 127 px pitch while the two-phase converter uses the authored 126 px region, so the two outputs are not interchangeable.
 
+Backup made 2026-11-28 before handoff: `$HOME/Downloads/slope-clean-up/hand-edited-phase2-reference-2026-11-28/` holds the 8 hand-edited PNGs plus a verified `SHA256SUMS`. Use the backup, not the working directory, when the reference must stay byte-exact.
+
 ## Bias `if...else...` and ternaries toward `match` (user directive 2026-11-26)
 
 @me interrupted the in-flight slope conversion work at the `return` in
