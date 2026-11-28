@@ -56,6 +56,12 @@ preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay OPEN: @me di
 either. Cleaned art under `editor/assets/samples/fixed/` is local-only and was never staged; no `.uid`
 file was staged.
 
+**2026-11-28 tool-output grouping and dedup (newest, supersedes the preceding production-survey paragraph).** @me asked to keep the generated tool outputs grouped, then to dedupe identical PNGs. `editor/assets/samples/fixed/tool-output/` was created with `slope/`, `grass-0.45/`, and `grass-0.15/`, each holding `config.json`, `stdout.log`, `stderr.log`, and `out/`, plus `slope/montage.png`; the whole directory is untracked and no cleaned art or `.uid` file was staged.
+
+Only `grass-0.15` was deduped: `bash /tmp/user/1000/opencode/sstd-dedup-tiles.sh` exited 0 and reduced `out/tiles/` from 252 PNGs to 65 by making the 188 byte-identical fully transparent air cells share `air_32x32.png` (187 duplicates removed). `out/tiles.jsonc` maps all 252 cells to their canonical PNG and records each SHA-256. Verification: 0 hash mismatches, 0 missing mapped PNGs, 0 non-air byte differences versus the original run; `grass-0.45` still has 252 PNGs and `slope` still has 8. Raw log: `/tmp/user/1000/opencode/sstd-dedup-tiles.log`. The 0.15 grass threshold remains unreferenced and is NOT approved as production output.
+
+Three process slips were caught in-session before any tile was deleted: scope drift that would also have deduped `grass-0.45`, fixed-offset `awk` parsing that broke on the mixed `[  0]` / `[242]` index widths in the importer log, and `local readonly` in the Bash script, which declares a local named `readonly` instead of the intended variable. The script was corrected to strip the bracketed index before splitting fields and to use `local -r`; the first failed run renamed and deleted nothing. Open decisions are unchanged: #239 (two-phase slope source-art preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay OPEN; ask @me whether threshold 0.15 is approved as production output and whether to close #239.
+
 **2026-11-26 FINAL IMPLEMENTATION STATE (superseded by the terminal paragraph above; retained as history).**
 Objective: implement #178 (grass slope conversion tool) and #239 (two-phase slope source-art
 preprocessing) on implementation branch `local/feat/slope-preprocess` (base local `trunk`
