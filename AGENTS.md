@@ -24,6 +24,14 @@ Intended stage ownership: source and cleaned sheets live under `editor/assets/sa
 
 It does not close #239 (two-phase slope source-art preprocessing), #260 (auto-bounding detects 1-4 px pitches), or approve threshold `0.15` on `tileset_1-0.png` as production output; those remain held.
 
+## Interrupted instruction 2026-11-28 - hand-edited slope tiles are Phase II cleanup references; DO NOT act inside the current task
+
+@me said: "I've hand-edited `editor/assets/samples/fixed/tool-output/slope/out/tiles/` to erase (and make air) of what I think should be the output result; use these as the references to how Phase II of the dev-tool should do clean ups". Recorded verbatim in intent so a crash or session switch cannot lose it.
+
+Scope: the hand-edited PNGs in that directory are the human-authored reference for what Phase II cleanup should erase to air. They are NOT part of the in-flight signed-off publish step, which uses `$HOME/Downloads/slope-clean-up/fixed-source-final/out`. Do not mix the two sources. Do not start a Phase II cleanup change inside the publish task; finish that step to a documented state first, then start a new agent for this instruction or continue it after the current step is complete.
+
+Before using those PNGs as a reference, measure which tool produced them. The workspace already records that the generic importer crops a 127 px pitch while the two-phase converter uses the authored 126 px region, so the two outputs are not interchangeable.
+
 ## Bias `if...else...` and ternaries toward `match` (user directive 2026-11-26)
 
 @me interrupted the in-flight slope conversion work at the `return` in
