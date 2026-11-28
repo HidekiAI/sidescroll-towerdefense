@@ -36,6 +36,8 @@ Backup made 2026-11-28 before handoff: `$HOME/Downloads/slope-clean-up/hand-edit
 
 The follow-up instruction (2026-11-28) is an iterative tuning task, recorded verbatim: "process the original again, do the phase I (preserve this to reset later) and II, and then compare the ouput of current II result to MY hand-edited, go back (reset back) to phase I and adjust the phase II fuzzy-logic until the phase II result is 'near' (no need to be exact) with my hand-edited result (repeat until it's about 80 to 90% close to my output)". Do not treat the hand-edited output PNGs as a byte-exact oracle to copy; they are the similarity target. Keep Phase I output as the reset state and tune only Phase II logic. This task supersedes the paused signed-off publish for now.
 
+Diary requirement (@me, 2026-11-28): keep a dated, image-bearing diary of this tuning work under `assets/diary/`. @me said: "do keep diaries of it, even image in diaries will be nice (I know LLMs cannot see image, but when I'm reading it, it will be quite educational)". Write the markdown entry AND generate the comparison PNGs (target, Phase I reset, each Phase II attempt, diff overlays) into `assets/diary/`, and add each file to that directory's `README.md` table. The images are for @me to eyeball, so label them precisely and state exactly which inputs produced them; do not claim the agent inspected the pixels visually.
+
 ## Bias `if...else...` and ternaries toward `match` (user directive 2026-11-26)
 
 @me interrupted the in-flight slope conversion work at the `return` in
