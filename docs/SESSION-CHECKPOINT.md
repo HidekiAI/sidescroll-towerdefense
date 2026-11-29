@@ -7,12 +7,13 @@
 > retained as the historical record only. A cold-start session should read this block
 > and stop.
 
-**2026-11-29 Placement-tab slope brush implemented, gates green, local commit pending (newest).**
+**2026-11-29 Placement-tab slope brush shipped to trunk; awaiting @me's in-app check (newest).**
 Objective: add the world.zip no-reference slope TileSet to the Placement tab as two brushes,
 normal and X-mirrored, so @me can place both slopes there and test them. Issue #262
-(Placement-tab slope brush) tracks this; the ticket-first plan is
-`docs/PLAN-2026-11-29-placement-slope-brush.md`. Work is on `feat/placement-slope-brush`,
-branched from `trunk` at `14f0819` (the #261 merge); run
+(Placement-tab slope brush) stays OPEN until that in-app check; the ticket-first plan is
+`docs/PLAN-2026-11-29-placement-slope-brush.md`. Shipped as `59d75f3` on
+`feat/placement-slope-brush`, branched from `trunk` at `14f0819`; the branch was pushed to
+`origin`, fast-forward merged into `trunk` and trunk pushed as `14f0819..59d75f3`. Run
 `git -C sidescroll-towerdefense rev-parse --short HEAD` for the current tip. Implemented:
 `_refresh_palette()` appends two metadata-tagged brushes to the existing palette `ItemList`;
 `_on_select_entity()` and `place_at()` branch on that metadata; `_stamp_slope()` reuses
@@ -24,18 +25,17 @@ registers an unplaced screen before caching and logs each stamp; `_serialize()` 
 74 assertions; the mutation battery reports `fired=3 void=0 refuted=0 restored=yes`
 (`sstd-placement-slope-brush-mutations.log`); all 11 gates exit 0 in
 `sstd-placement-slope-brush-gates.log` (six GDScript suites, `cargo test -p sstd-core`,
-`cargo build`, `cargo fmt --check`, `git diff --check`, headless boot). Next move: commit the
-six explicit paths `docs/SESSION-CHECKPOINT.md`, `docs/PLAN-2026-11-29-placement-slope-brush.md`,
-`editor/tests/test_placement_slope_brush.gd`, `editor/scripts/placement_editor.gd`,
-`editor/scripts/map_editor.gd`, `editor/scripts/main.gd`; do not stage `.uid` files or the
-untracked cleanup art. Then ask ONCE for push/merge permission; never push without it. Re-run
+`cargo build`, `cargo fmt --check`, `git diff --check`, headless boot). Whole-workspace
+`cargo clippy -- -D warnings` fails on untouched `tools/slice-layers` and `tools/import-tiles`;
+scoped `cargo clippy -p sstd-core -- -D warnings` exits 0 and this change touches no Rust. Next
+move: @me verifies both brushes in the Placement tab palette (normal and X-flip). Re-run
 `bash /tmp/user/1000/opencode/sstd-placement-slope-brush-gates.sh` if the tree has moved since
-the logged run. The walkthrough/reviews are waived for this task. #261 (world.zip TileSets in
+the logged run. The walkthrough/reviews were waived for this task. #261 (world.zip TileSets in
 map and terrain editors) is merged and stays OPEN until @me verifies it in the app. #239
 (two-phase slope source-art preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay
 OPEN; threshold `0.15` stays unapproved; signed-off slope publish stays paused.
 
-**2026-11-28 world.zip TileSet implemented, gates green, awaiting commit (historical).** #261 (load
+**2026-11-28 world.zip TileSet implemented and shipped, gates green (historical).** #261 (load
 world.zip TileSets into the map-editor palette) is implemented on `feat/world-zip-tilesets` from
 `45124fe`; no `.tres` file was created or edited and no `main.gd` change was needed. @me's format
 decisions are both in force: each atlas PNG under `tiles/` has a same-named `.tileset.json`
@@ -52,8 +52,9 @@ from the chosen no-reference sheet, each sliced cell matched byte for byte, and
 `user://data/world.json` points at that absolute zip after the final generator run. Evidence and
 the two harness discoveries are in `assets/diary/2026-11-28-world-zip-tilesets.md`; gate output is
 in `/tmp/user/1000/opencode/sstd-world-tileset-gates.log`. @me waived the review/walkthrough. Committed locally on
-`feat/world-zip-tilesets` with only the ten explicit paths staged. Next move: ASK before any push
-or merge; do not push on this branch's own authority. #239 (two-phase slope source-art
+`feat/world-zip-tilesets` with only the ten explicit paths staged, then pushed to `origin`,
+fast-forward merged into `trunk` and pushed as `45124fe..14f0819`. The issue stays OPEN for
+@me's in-app check. #239 (two-phase slope source-art
 preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay OPEN; threshold `0.15` stays
 unapproved; the signed-off slope publish stays paused.
 

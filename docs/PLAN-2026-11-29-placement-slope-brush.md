@@ -85,7 +85,8 @@ every gate is judged on exit code. All 11 exited 0; log in
       `bash /tmp/user/1000/opencode/sstd-placement-slope-brush-mutations.sh`.
 - [x] Run all gates. Evidence: `sstd-placement-slope-brush-gates.log`, `overall=0`; resume with
       `bash /tmp/user/1000/opencode/sstd-placement-slope-brush-gates.sh`.
-- [ ] Commit on `feat/placement-slope-brush`, then ask once before push/merge. Stage only the
-      six explicit paths named in `docs/SESSION-CHECKPOINT.md`; never add `.uid` files or the
-      untracked cleanup art. Partial state: if a commit already exists, check
-      `git log -1 --oneline` before repeating it.
+- [x] Commit on `feat/placement-slope-brush`, then ask once before push/merge. Evidence: commit
+      `59d75f3` with only the six explicit paths; the branch was pushed to `origin`, fast-forward
+      merged into `trunk` and trunk pushed as `14f0819..59d75f3`. Partial state: check
+      `git log -1 --oneline` before repeating any of it. Remaining work is @me's in-app check of
+      the two brushes; issue #262 stays OPEN for that reason.
