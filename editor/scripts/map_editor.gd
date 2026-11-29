@@ -320,6 +320,14 @@ func get_tile_grid() -> Dictionary:
         "tile_data": _tile_data.duplicate(),
     }
 
+# Return seam for the Placement slope brush: main.gd hands the stamped grid back here
+# on entry to the Map tab. Copies keep the two editors' mutable grids independent.
+func set_tile_grid(tiles: Dictionary, tile_data: Dictionary) -> void:
+    _tiles = tiles.duplicate()
+    _tile_data = tile_data.duplicate()
+    if tile_grid:
+        tile_grid.queue_redraw()
+
 func get_tile_image(key: String) -> Image:
     if key.is_empty():
         return null

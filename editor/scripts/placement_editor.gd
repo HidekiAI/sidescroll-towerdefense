@@ -17,6 +17,9 @@ var _tile_texture_cache: Dictionary = {}  # tile key -> ImageTexture
 var _entity_defs: Array[Dictionary] = []
 var _placements: Array[Dictionary] = []
 var _selected_entity_key: String = ""
+var _tile_set_groupings: Array = []
+var _selected_slope_key: String = ""
+var _selected_slope_flip_h: bool = false
 var _screen_id: int = 1
 var _bridge: Node
 var _main: Node
@@ -79,7 +82,24 @@ func _refresh_palette() -> void:
     for e in _entity_defs:
         var idx := entity_palette.add_item(e["key"] + " (%s)" % e["class"])
         entity_palette.set_item_custom_fg_color(idx, _entity_class_color(e["class"]))
+    # World-archive TileSets become two terrain brushes: normal and X-mirrored. Metadata keeps
+    # the grouping key and flip on the item, so selection never needs a parallel index table.
+    for grouping in _tile_set_groupings:
+        if not grouping.tags.has("world_archive"):
+            continue
+        for mirror in [false, true]:
+            var label: String = "%s%s" % [grouping.display_name, " (X-flip)" if mirror else ""]
+            var brush_index: int = entity_palette.add_item(label)
+            entity_palette.set_item_metadata(brush_index, {
+                "kind": "slope", "key": grouping.key, "flip_h": mirror,
+            })
 
+
+# Accepts the groupings main.gd already passes to the Terrain editor; only world-archive sets
+# are exposed here so the authored .tres groups stay Map-only.
+func set_tile_set_groupings(groupings: Array) -> void:
+    _tile_set_groupings = groupings
+    _refresh_palette()
 
 
 func _entity_class_color(c: String) -> Color:
@@ -207,8 +227,25 @@ func get_selected_footprint() -> Dictionary:
     return {"w_tiles": def["width_tiles"], "h_tiles": def["height_tiles"]}
 
 func _on_select_entity(index: int) -> void:
-    if index >= 0 and index < _entity_defs.size():
+    if index < 0 or index >= entity_palette.item_count:
+        return
+    # A slope brush changes the paint target from entities to the screen terrain grid.
+    var metadata: Variant = entity_palette.get_item_metadata(index)
+    if metadata is Dictionary:
+        var brush: Dictionary = metadata as Dictionary
+        if String(brush.get("kind", "")) == "slope":
+            _selected_slope_key = String(brush.get("key", ""))
+            _selected_slope_flip_h = bool(brush.get("flip_h", false))
+            _selected_entity_key = ""
+            info_label.text = "Selected slope: %s%s" % [
+                _selected_slope_key, " [X-flip]" if _selected_slope_flip_h else "",
+            ]
+            return
+    # Ordinary palette items keep the original entity-selection contract.
+    if index < _entity_defs.size():
         _selected_entity_key = _entity_defs[index]["key"]
+        _selected_slope_key = ""
+        _selected_slope_flip_h = false
         info_label.text = "Selected: %s" % _selected_entity_key
 
 func _on_screen_changed(value: float) -> void:
@@ -283,6 +320,12 @@ func _apply_screen(parsed: Dictionary) -> void:
                     td["elevation_tiles"] = t["elevation_tiles"]
                 if t.has("z_depth"):
                     td["z_depth"] = t["z_depth"]
+            # Placement's screen format keeps tile metadata flat, so flips are read at this
+            # boundary too; without them a mirrored slope comes back unmirrored after load.
+            if t.has("flip_h"):
+                td["flip_h"] = bool(t["flip_h"])
+            if t.has("flip_v"):
+                td["flip_v"] = bool(t["flip_v"])
             if not td.is_empty():
                 _tile_data["%d,%d" % [t["x"], t["y"]]] = td
     _placements.clear()
@@ -452,6 +495,11 @@ func place_at(tile_x: int, tile_y: int) -> void:
     if tile_x < 0 or tile_x >= _grid_w or tile_y < 0 or tile_y >= _grid_h:
         return
 
+    # A selected slope brush paints terrain; entity placement stays on the original path.
+    if not _selected_slope_key.is_empty():
+        _stamp_slope(tile_x, tile_y)
+        return
+
     if _selected_entity_key.is_empty():
         return
 
@@ -477,6 +525,63 @@ func place_at(tile_x: int, tile_y: int) -> void:
     _mark_dirty()
     placement_grid.queue_redraw()
     info_label.text = "Placed %s at %d,%d" % [_selected_entity_key, tile_x, tile_y]
+
+# Resolves the selected world TileSet through the same grouping resolver the Map tab uses,
+# then writes each in-bounds cell into this screen's terrain grid with the brush's flip flag.
+func _stamp_slope(base_x: int, base_y: int) -> void:
+    var grouping: TileSetGrouping = _find_slope_grouping(_selected_slope_key)
+    if grouping == null:
+        return
+    var resolved: Array[Dictionary] = grouping.resolve(base_x, base_y)
+    var written: int = 0
+    for entry in resolved:
+        var cell_x: int = int(entry.get("x", -1))
+        var cell_y: int = int(entry.get("y", -1))
+        if cell_x < 0 or cell_x >= _grid_w or cell_y < 0 or cell_y >= _grid_h:
+            continue
+        var terrain_key: String = String(entry.get("terrain_key", ""))
+        if terrain_key.is_empty():
+            continue
+        var cell_key: String = "%d,%d" % [cell_x, cell_y]
+        var tile_data: Dictionary = {
+            "sub_tile_mask": entry.get("sub_tile_mask", 15),
+            "elevation_tiles": entry.get("elevation_tiles", 0),
+            "z_depth": entry.get("z_depth", 0),
+            "flip_h": _selected_slope_flip_h,
+            "flip_v": bool(entry.get("flip_v", false)),
+        }
+        if entry.has("source_image") and not String(entry["source_image"]).is_empty():
+            tile_data["source_image"] = entry["source_image"]
+            if entry.has("source_rect"):
+                tile_data["source_rect"] = entry["source_rect"]
+        _tiles[cell_key] = terrain_key
+        _tile_data[cell_key] = tile_data
+        written += 1
+
+    # An unplaced screen has no cache coordinate; register it before caching so the Simulator
+    # can derive its ground table from the stamped cells.
+    if _store and not _is_current_placed():
+        var free_pos: Vector2i = _store.next_free_position()
+        _store.register(free_pos.x, free_pos.y, _screen_id, "")
+        _screen_pos = free_pos
+    _cache_current()
+    _mark_dirty()
+    placement_grid.queue_redraw()
+    info_label.text = "Placed %d tiles from %s%s at %d,%d" % [
+        written, grouping.display_name, " [X-flip]" if _selected_slope_flip_h else "",
+        base_x, base_y,
+    ]
+    _log("[placement] slope stamp key=%s screen=%d at=%d,%d cells=%d flip_h=%s" % [
+        _selected_slope_key, _screen_id, base_x, base_y, written, str(_selected_slope_flip_h),
+    ])
+
+
+func _find_slope_grouping(key: String) -> TileSetGrouping:
+    for grouping in _tile_set_groupings:
+        if String(grouping.key) == key:
+            return grouping
+    return null
+
 
 func remove_at(tile_x: int, tile_y: int) -> void:
     var removed := false
@@ -518,6 +623,10 @@ func _serialize() -> Dictionary:
                     entry["elevation_tiles"] = td["elevation_tiles"]
                 if td.has("z_depth"):
                     entry["z_depth"] = td["z_depth"]
+                if td.has("flip_h"):
+                    entry["flip_h"] = bool(td["flip_h"])
+                if td.has("flip_v"):
+                    entry["flip_v"] = bool(td["flip_v"])
                 tiles_out.append(entry)
     var ents_out: Array[Dictionary] = []
     for p in _placements:
@@ -752,6 +861,14 @@ func set_tile_grid(tiles: Dictionary, tile_data: Dictionary) -> void:
     _tiles = tiles.duplicate()
     _tile_data = tile_data.duplicate()
     placement_grid.queue_redraw()
+
+
+# Mirror of map_editor.gd::get_tile_grid, so main.gd can hand a stamped grid back on tab switch.
+func get_tile_grid() -> Dictionary:
+    return {
+        "tiles": _tiles.duplicate(),
+        "tile_data": _tile_data.duplicate(),
+    }
 
 func set_grid_config(cfg: Dictionary) -> void:
     _grid_w = cfg.get("max_tiles_per_screen_x", 60)

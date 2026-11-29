@@ -353,6 +353,9 @@ func _on_tab_changed(tab: int) -> void:
 		placement_editor.cache_current_screen()
 		map_editor.set_terrain_types(terrain_editor.get_terrain_types())
 		map_editor.set_tile_bank(placement_editor.get_tile_bank())
+		# Terrain stamped by a Placement slope brush must be the Map tab's grid too.
+		var placement_grid_data: Dictionary = placement_editor.get_tile_grid()
+		map_editor.set_tile_grid(placement_grid_data["tiles"], placement_grid_data["tile_data"])
 		if map_editor.tile_grid:
 			map_editor.tile_grid.set_terrain_types(terrain_editor.get_terrain_types())
 	if tab == 3:
@@ -360,6 +363,7 @@ func _on_tab_changed(tab: int) -> void:
 		placement_editor.set_terrain_types(terrain_editor.get_terrain_types())
 		placement_editor.set_entity_defs(entity_editor.get_entity_defs())
 		placement_editor.set_tile_bank(map_editor.get_tile_bank())
+		placement_editor.set_tile_set_groupings(map_editor._tile_set_groupings)
 		placement_editor._screen_id = map_editor._screen_id
 		placement_editor.screen_spin.set_value_no_signal(placement_editor._screen_id)
 		placement_editor._sync_position_from_id()
