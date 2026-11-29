@@ -19,6 +19,10 @@ not build output.
 | `phase2-tuning-2026-11-28-tuned-triptych.png` | 2026-11-28 | Target, Phase I reset, tuned no-reference sheet side by side in that order, each scaled 4x. |
 | `phase2-tuning-2026-11-28-tuned-diff-mask.png` | 2026-11-28 | Thresholded alpha difference between the target sheet and the tuned sheet, scaled 4x; light means the two differ in either direction. |
 
+`2026-11-28-world-zip-tilesets.md` records the #261 payload: which chosen no-reference sheet was
+paired into the gitignored `editor/world.zip`, the exact atlas/companion/index names, the eight
+terrain keys, the mutation and integration evidence, and the ten gate exit codes.
+
 The montage was rendered from tracked tile PNGs and the cell crop from the tracked source sheet,
 so both can be regenerated without anything under `/tmp`. The 2026-11-28 images were built from
 the verified backup and the two preserved run directories; their exact inputs and the measurement

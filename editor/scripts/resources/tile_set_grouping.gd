@@ -77,3 +77,17 @@ func validate() -> bool:
         if ly < 0 or ly >= height_tiles:
             return false
     return true
+
+# Converts one world-archive TileSet dictionary into a grouping, reusing validate()
+# as the single source of truth for whether the definition is usable.
+static func from_tile_set_dict(source: Dictionary) -> TileSetGrouping:
+    if source.is_empty() or not (source.get("tiles", null) is Array):
+        return null
+    var grouping: TileSetGrouping = TileSetGrouping.new()
+    grouping.key = str(source.get("key", ""))
+    grouping.display_name = str(source.get("display_name", ""))
+    grouping.width_tiles = int(source.get("width_tiles", 1))
+    grouping.height_tiles = int(source.get("height_tiles", 1))
+    grouping.tiles = source["tiles"]
+    grouping.tags.assign(source.get("tags", []))
+    return grouping if grouping.validate() else null

@@ -20,6 +20,8 @@ var _bridge: Node
 
 var _main: Node
 var _tile_set_groupings: Array = []
+var _world_tile_sets_raw: Array = []
+var _world_tile_set_files: Array = []
 var _selected_tile_set_key: String = ""
 var _flip_h_active: bool = false
 var _flip_v_active: bool = false
@@ -480,6 +482,25 @@ func _load_tile_sets() -> void:
     dir.list_dir_end()
     _refresh_tile_set_palette()
 
+# Replaces only the groupings owned by the world archive, leaving authored .tres sets in place.
+func restore_world_tile_sets(raw_sets: Array, source_files: Array) -> void:
+    _tile_set_groupings = _tile_set_groupings.filter(func(ts): return not ts.tags.has("world_archive"))
+    var accepted: int = 0
+    for source_variant in raw_sets:
+        # A malformed companion is logged and skipped rather than breaking the whole palette.
+        if not (source_variant is Dictionary):
+            continue
+        var grouping: TileSetGrouping = TileSetGrouping.from_tile_set_dict(source_variant as Dictionary)
+        if grouping == null:
+            continue
+        _tile_set_groupings.append(grouping)
+        accepted += 1
+    _world_tile_sets_raw = raw_sets.duplicate(true)
+    _world_tile_set_files = source_files.duplicate(true)
+    _log_import("map", "world tilesets: %d loaded, %d rejected" % [
+        accepted, raw_sets.size() - accepted])
+    _refresh_tile_palette()
+
 func _wrap_godot_tileset(ts: TileSet) -> void:
     if ts.get_source_count() < 1:
         return
@@ -800,6 +821,8 @@ func _on_screen_changed(value: float) -> void:
 
 func set_screen_store(s: ScreenStore) -> void:
     _store = s
+    _restore_tile_bank(s.world_tile_images)
+    restore_world_tile_sets(s.world_tile_sets, s.world_tile_set_files)
     _sync_position_from_id()
     _restore_screen()
     _update_hud()
@@ -1121,7 +1144,7 @@ func _on_save() -> void:
                     terrain_ov = _main.get_terrain_overrides_for_save()
                 if _main.has_method("get_world_entity_defs_for_save"):
                     world_ents = _main.get_world_entity_defs_for_save()
-            wrote = WorldArchive.save_world(path, world["manifest"], world["screens"], tiles, {}, terrain_ov, world_ents, _serializable_layers())
+            wrote = WorldArchive.save_world(path, world["manifest"], world["screens"], tiles, {}, terrain_ov, world_ents, _serializable_layers(), _world_tile_set_files)
         else:
             var f := FileAccess.open(path, FileAccess.WRITE)
             if f:
@@ -1232,6 +1255,7 @@ func _load_world_package(path: String) -> void:
     if _store:
         _store.apply_world_data(data)
         _store.world_package_path = path
+        restore_world_tile_sets(data.get("tile_sets", []), data.get("tile_set_files", []))
         _save_world()
     if _main and _main.has_method("on_world_loaded"):
         _main.on_world_loaded(data)

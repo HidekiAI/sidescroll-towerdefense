@@ -6,6 +6,9 @@ var screens: Dictionary = {}
 var cache: Dictionary = {}
 var _dir_path: String = ""
 var world_package_path: String = ""  # active world .zip, or "" in legacy manifest mode
+var world_tile_sets: Array = []  # raw TileSet definitions discovered in the active world .zip
+var world_tile_set_files: Array = []  # atlas/companion pairs, kept so saving reproduces them
+var world_tile_images: Dictionary = {}  # sliced atlas cells keyed by terrain key
 
 func _key(x: int, y: int) -> String:
     return "%d,%d" % [x, y]
@@ -153,6 +156,10 @@ func apply_world_data(data: Dictionary) -> bool:
         return false
     screens.clear()
     cache.clear()
+    world_tile_sets.assign(data.get("tile_sets", []))
+    world_tile_set_files.assign(data.get("tile_set_files", []))
+    world_tile_images.clear()
+    world_tile_images.merge(data.get("tile_images", {}))
     for k in data["manifest"]:
         var e: Dictionary = data["manifest"][k]
         if not e.has("x") or not e.has("y") or not e.has("id"):

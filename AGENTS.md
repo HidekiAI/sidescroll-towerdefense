@@ -1281,3 +1281,17 @@ TileSet support under #261 in this session. @me then clarified: "it's nto a ques
 what to do if I swtich from GDScript, it's a hypotethical question of 'this is why I don't want
 .tres!'" Recorded verbatim. There is no architecture-switch task and no framework research to do;
 the side note is only the rationale for keeping TileSets in world.zip instead of `.tres`.
+
+2026-11-28 format decision for #261, recorded verbatim: "how about per png file, have its
+accomodated tileset json file, i.e. foo-32x32-4x2.png is a 4x2 tileset, then we need a
+foo-32x32-4x2.tileset.json". The world archive therefore carries one `.tileset.json` beside each
+atlas PNG under `tiles/`; there is no single central `tile_sets.json`. The filename states the cell
+size and grid for a human, while the JSON is the machine contract for key, display name, dimensions
+and entries. This supersedes the central-manifest wording in the first version of
+`docs/PLAN-2026-11-28-world-zip-tilesets.md`.
+
+2026-11-28 addition to the #261 format decision, recorded verbatim: "I'm also fine with a main
+meta-index tile_sets.json that has index|list of all tileSets for that world.zip". So the archive
+carries BOTH: one authoritative `.tileset.json` companion per atlas PNG, and a root `tile_sets.json`
+listing the set names for external consumers. Loading stays driven by the per-PNG companions, so a
+stale or missing index can never hide a set; saving regenerates the index from the sets written.
