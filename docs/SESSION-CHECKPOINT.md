@@ -7,7 +7,7 @@
 > retained as the historical record only. A cold-start session should read this block
 > and stop.
 
-**2026-11-30 TileSet-sized placement cursor implemented locally; push, merge and #262 close pending (newest).**
+**2026-11-30 TileSet-sized placement cursor shipped; #262 closed after in-app verification (newest).**
 @me confirmed the normal and X-flip brushes from #262 (Placement-tab slope brushes) both appear
 and place correctly in the app, so that feature is verified. Undo was RECORDED, NOT implemented:
 the comment at https://github.com/HidekiAI/sidescroll-towerdefense/issues/34#issuecomment-7264894465
@@ -18,18 +18,17 @@ cursor. `placement_editor.gd:get_selected_footprint()` now reports the selected 
 `width_tiles` / `height_tiles` with `anchor_top: true`; `placement_grid_display.gd` already draws
 that rectangle top-left at the clicked cell, so it was not touched. A 4x2 brush now shows 4 columns
 by 2 rows for both the normal and X-flip brush; entity brushes keep their bottom-anchored footprint.
-Ticket-first plan: `docs/PLAN-2026-11-30-slope-footprint-cursor.md`. Work is on local branch
-`local/feat/slope-footprint-cursor` branched from `b497592`; rename to
-`feat/slope-footprint-cursor` before the first push. Run `git -C sidescroll-towerdefense
-log --oneline -3` for the exact committed tip. The RED run exited 1 with exactly six failures
+Ticket-first plan: `docs/PLAN-2026-11-30-slope-footprint-cursor.md`. The change shipped on
+`feat/slope-footprint-cursor` branched from `b497592`: pushed by explicit `origin`, ff-only merged
+into `trunk` and trunk pushed by explicit `origin`. Run `git -C sidescroll-towerdefense
+log --oneline -3` for the exact tip. The RED run exited 1 with exactly six failures
 (width, height and anchor for both slope brushes); green is exit 0 with 83 assertions in
 `/tmp/user/1000/opencode/sstd-slope-footprint-green.log`; the two-mutant battery
 `/tmp/user/1000/opencode/sstd-slope-footprint-mutations.sh` reported both FIRED (2 anchor, 4
 dimension failures) with the guard file unchanged. All 11 gates exit 0 (`overall=0` in
-`sstd-placement-slope-brush-gates.log`). Next move in runnable order: (1) ask @me ONCE for push
-permission; (2) on approval rename the branch, push by explicit `origin`, ff-only merge into
-`trunk` and push trunk; (3) close #262 with a comment citing `59d75f3` and wiki pages
-`TDD_World-Editor` / `TDD_World-Archive`; (4) offer to delete the merged local branches. One agent
+`sstd-placement-slope-brush-gates.log`). #262 (Placement-tab slope brushes) is CLOSED with a
+closing comment citing `59d75f3` and wiki pages `TDD_World-Editor` / `TDD_World-Archive`. Next
+move: offer to delete the merged local branches. One agent
 only, no subagents; the assistant wrote the production logic and every guard, and the walkthrough
 and independent reviews were waived for this task. #261 (world.zip TileSets in map and terrain
 editors) is merged and stays OPEN until @me verifies it in the app. #239 (two-phase slope source-art
