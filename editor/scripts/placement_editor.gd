@@ -836,6 +836,9 @@ func _load_world_package(path: String) -> void:
     if _main and _main.has_method("on_world_loaded"):
         _main.on_world_loaded(data)
     _restore_tile_bank(data["tile_images"])
+    # Push the world's TileSets into the placement palette so slope brushes appear.
+    if _main and _main.has_method("refresh_placement_palette"):
+        _main.refresh_placement_palette()
     var current_id: int = _screen_id
     if not data["screens"].has(current_id):
         var first_id: Array = data["screens"].keys()

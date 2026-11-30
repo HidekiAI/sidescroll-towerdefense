@@ -198,11 +198,19 @@ func on_world_loaded(data: Dictionary) -> void:
 		# world replaces the store's contents. Boot auto-load is the case that needs it: the store was
 		# handed over empty while `_wire_editors` ran, and only got its screens afterwards.
 		simulator_world_view.refresh_ground()
+	# Keep the Placement tab's slope brushes in sync with the world's TileSets.
+	refresh_placement_palette()
 	print("[main] World loaded: %d terrain overrides, %d world entity defs, avatar at %s" % [
 		_terrain_overrides.size(), _world_entity_defs.size(),
 		str(simulator_world_view.get_avatar_position())
 			if simulator_world_view != null and simulator_world_view.has_method("get_avatar_position")
 			else "unavailable"])
+
+# Rebuilds the Placement tab's palette from the Map editor's current tile set groupings.
+func refresh_placement_palette() -> void:
+	if placement_editor and placement_editor.has_method("set_tile_set_groupings"):
+		placement_editor.set_tile_set_groupings(map_editor._tile_set_groupings)
+		placement_editor._refresh_palette()
 
 func get_terrain_overrides_for_save() -> Dictionary:
 	if terrain_editor and terrain_editor.has_method("collect_terrain_overrides"):
@@ -364,6 +372,7 @@ func _on_tab_changed(tab: int) -> void:
 		placement_editor.set_entity_defs(entity_editor.get_entity_defs())
 		placement_editor.set_tile_bank(map_editor.get_tile_bank())
 		placement_editor.set_tile_set_groupings(map_editor._tile_set_groupings)
+		placement_editor._refresh_palette()
 		placement_editor._screen_id = map_editor._screen_id
 		placement_editor.screen_spin.set_value_no_signal(placement_editor._screen_id)
 		placement_editor._sync_position_from_id()

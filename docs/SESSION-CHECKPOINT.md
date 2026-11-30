@@ -1,3 +1,30 @@
+# Session Checkpoint — Slope Brush Visibility Fix (#263)
+
+## CURRENT STATE / NEXT MOVE
+
+> This block is the single authoritative resume point. It **supersedes** every
+> `## Active step`, `## Next move` and `## SUPERSEDED` heading further down, which are
+> retained as the historical record only. A cold-start session should read this block
+> and stop.
+
+**2026-11-30, IN FLIGHT: slope brush visibility issue in Placement tab (#263).**
+Objective, and nothing else: (1) slope brushes (30 Grass Slope 4x2 normal + X-flip) must appear in the Placement tab palette, (2) they must survive reloads and be rebuildable from the committed default package, (3) cursor must follow mouse motion without clicks, (4) the 4x2 grid must display correctly without hardcoding keys or persisting `.tres` files.
+
+Working branch `local/fix/slope-brush-regressions` from `trunk`, uncommitted. Plan of record:
+`docs/PLAN-2026-11-30-slope-brush-regressions.md` (has a `## Mini-checkpoints` ledger). Root causes verified:
+- `_stamp_slope()` keeps each resolved `entry.x` with no column remap (`placement_editor.gd:541-569`);
+- `WorldArchive.is_allowed_terrain_key()` accepts only canonical or `stamp_` keys so slope keys are rejected on both save collectors and on load (`world_archive.gd:52-57`, `:340`, `placement_editor.gd:747`, `map_editor.gd:1116`);
+- `placement_grid_display.gd::_gui_input()` has no mouse-motion arm so `_draw()` never re-invalidates.
+
+Exact in-flight step: all three fixes applied, guards GREEN, mutation battery clean, gates all green, and committed locally as `064fd6e` on `local/fix/slope-brush-regressions`; no push, merge or outward write beyond #263's creation. RED evidence before the fix (exit 1): slope brush `failures=26`, slope world.zip both collectors drop the key and load rejects it twice, cursor two motions add zero draws. The cursor guard first used a `queue_redraw()`-overriding spy; Godot 4.7.2 refuses that with `Parse Error: ... overrides a method from native class "CanvasItem"`, so it was replaced with a `draw`-signal observer and the spy file was deleted. Fixes: `_stamp_slope()` mirrors columns before the per-cell art flip; `world_archive.gd::is_allowed_terrain_key()` accepts a key present in `tile_images` and `load_world()` passes that bank; both `_collect_world_tiles()` copies gate on a readable PNG; `placement_grid_display.gd::_gui_input()` redraws on mouse motion.
+
+Mutation battery 2026-11-30: 4 mutants, 0 VOID, all FIRED (`/tmp/user/1000/opencode/sstd-slope-mutations.sh`, throwaway `/tmp/user/1000/opencode/sstd-mutant-editor/`, `sstd-mutant-M{1,2,3,4}-*.log`). The throwaway needed one `--headless --import` first or the global `class_name` cache was missing and three mutants were VOID parse errors. Gates 2026-11-30, Godot 4.7.2, all exit 0 (`overall=0` in `sstd-slope-regression-gates.log`): three new suites, the four standing GDScript suites, and `cargo test -p sstd-core` (160 passed / 0 failed, so the old "110 tests" note is stale).
+
+**NEXT MOVE, in runnable order:** (1) ask ONCE for push/merge permission and for any outward GitHub write beyond #263's creation; on yes, rename `local/fix/slope-brush-regressions` to `fix/slope-brush-regressions` (the `local/` namespace is refused by the push guard), push by explicit `origin`, ff-only merge to `trunk`, push trunk, then offer to delete the local branch, and comment or close #263 with the fix evidence; remote branch deletion is handed to @me as a command, never run by the assistant. Never `git add -A`, `.uid` files, untracked art under `editor/assets/samples/fixed/`, or gitignored `editor/world.zip`. No undo, #239, #260, Phase II tuning, threshold `0.15`, or signed-off slope publish without a fresh explicit go-ahead; #261 stays open until @me verifies it in the app. 
+
+**RECOVERY:** if a hang occurs, the next agent re-runs the first unchecked box's command. If the tree is dirty in a way that box does not name, STOP and record the finding as its own issue. Do not guess which half of a step completed.
+
+
 # Session Checkpoint — Parallax Restack (#68)
 
 ## CURRENT STATE / NEXT MOVE
@@ -363,7 +390,6 @@ _**Air rule (2026-11-16, @me's pipeline -- supersedes the same day's ALPHA-FIRST
 - **Next move, in order (2026-11-17):** (1) read the independent plan-gate score for `87b4900`; if it is below 90, fix the named findings and re-score in a SEPARATE context (subagent), repeat until it passes. Both @me rulings that were pending are ANSWERED: the tool resolves by fuzzy logic / best guess FIRST with the red 1px border as the LAST resort (posted as the third #126 amendment, https://github.com/HidekiAI/sidescroll-towerdefense/issues/126#issuecomment-6950495262), and the flag STAYS in #126. (2) Mirror the 12-step implementation sequence into the plan as its own section (deliberately NOT done while a judge reads the file). (3) Then work the 12-step sequence at the top of this block, tests first. (4) The SKILL.md premise-label patch is DONE (`5a3b40c`, already in `~/scripts` `trunk`); nothing pending there.
 - **Gate:** `cargo test -p sstd-core` plus `test_walker_step`, `test_slope_set`, `test_walker_visibility`, each on its EXIT CODE. `test_screen_store` is known red on 4.7.2 (#85) and is not in this gate. Never `git add -A` (516 MB vendored `editor/addons/`).
 
-_Last updated: 2026-11-15. **#126 plan gate: independently re-scored 55/100 TWICE by two different judges -- NOT a pass.** A third judge returned 100/100; it is REJECTED as a false positive (it contradicts the plan's own text and came from a lenient free model), and it is not evidence. The earlier 55/72/73/100 "Sonnet" scores in this file are UNVERIFIED; the plan's `## Plan gate` section is still a placeholder, so none of them were persisted. Nothing in the code is in flight. #125 merged and CLOSED; #124 DECIDED "for now" and closed; the real slope is #126._
 
 _**@me's decision (2026-11-15): the datum is the per-pixel tile ALPHA, not the hand-drawn 4:7 polygon.** The 4:7 line is to be baked INTO the slope tiles' alpha, so the drawn surface and the collision surface are one datum; the X-by-Y slope tile set ("art defines data, which data defines tech") is the critical piece. Non-alpha collision decisions are to be rejected/redacted (decision 4). Anti-jitter is part of the per-pixel collision implementation; a jitter that survives becomes its own bug ticket. Pass bar stays 90._
 
@@ -1789,7 +1815,6 @@ no layer payload; only the `.zip` path round-trips (`_serializable_layers` ->
 > only (NOT an editable tile layer); the main tile grid stays map+collision.
 > Layer count will eventually be dynamic (user adds/removes), but Phase 1 here is
 > a hardcoded 4-layer stack with per-layer visibility toggles in the Map Editor.
-> Layer 0 is the FRONT-MOST foreground (transparent placeholder until foreground
 > art exists — e.g. pillars/cacti rushing past); layers 1-3 are the existing
 > sliced background bands remapped (Near = layer_2.png, Mid = layer_1.png, Far =
 > layer_0.png), all BEHIND the tile grid.
@@ -2246,7 +2271,6 @@ off `trunk`, not on the #119 branch.
 - TDD: wiki TechnicalDesign/TDD_Simulator-Ground-Walk.md (updated with gRPC/gamepad/mouse control notes), indexed in Home.md
 - Wiki: master db57f9d/887356f committed and pushed
 - Commits (code): 9c4d897 "feat(sim): ground walk physics + bridge + world view groundwork (#122)"
-- What exists: `crates/sstd-core/src/physics.rs` (ground_profile_px/ground_y_for_column/step_walker + tests), module wired in lib.rs; bridge `walk_step` added; WorldView adds GroundLayer + Avatar nodes, sets up ground drawing script, adds movement key hook placeholder.
 - Tests: `cargo test -p sstd-core` passes (143 passed, 0 failed). GDScript `test_world_view_controls.gd` passes (0 failures).
 - Notes: control mapping is gRPC-based / input-mapper territory (GDD); Simulator and Play both can use same commands.
 
