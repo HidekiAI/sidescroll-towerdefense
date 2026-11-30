@@ -23,6 +23,9 @@ const WORLD_ENTITY_DEFS_PATH := "entity_defs.json"
 const LAYERS_PATH := "layers.json"
 const TILE_SET_SUFFIX := ".tileset.json"
 const TILE_SETS_INDEX_PATH := "tile_sets.json"
+# A world package holds full set definitions (unlike a zip's name-only index) plus its own
+# atlas art, and is the build source for exactly one world.
+const PACKAGE_INDEX_PATH := "tilesets.json"
 
 static func is_world_path(path: String) -> bool:
     return path.ends_with(WORLD_EXT)
@@ -203,6 +206,30 @@ static func fn_typed_tile_set(definition: Dictionary) -> Dictionary:
     typed["tiles"] = typed_cells
     return typed
 
+static func fn_slice_atlas_cells(atlas: Image, definition: Dictionary, tile_images: Dictionary) -> Vector2i:
+    var grid_width: int = int(definition.get("width_tiles", 0))
+    var grid_height: int = int(definition.get("height_tiles", 0))
+    # Cell size is derived, never authored: a non-integer split is a malformed set.
+    if atlas == null or grid_width < 1 or grid_height < 1:
+        return Vector2i.ZERO
+    if atlas.get_width() % grid_width != 0 or atlas.get_height() % grid_height != 0:
+        return Vector2i.ZERO
+    var cell_width_px: int = atlas.get_width() / grid_width
+    var cell_height_px: int = atlas.get_height() / grid_height
+    for cell_variant in definition.get("tiles", []):
+        var cell: Dictionary = cell_variant
+        var terrain_key: String = str(cell.get("terrain_key", ""))
+        if terrain_key.is_empty():
+            continue
+        var cell_region: Rect2i = Rect2i(
+            int(cell.get("local_x", 0)) * cell_width_px,
+            int(cell.get("local_y", 0)) * cell_height_px,
+            cell_width_px,
+            cell_height_px,
+        )
+        tile_images[terrain_key] = normalize_rgba8(atlas.get_region(cell_region))
+    return Vector2i(cell_width_px, cell_height_px)
+
 # Discovers every atlas/companion pair, slices its cells into the shared tile bank, and
 # returns the raw definitions plus the source pairs needed to save the world again.
 static func fn_load_tile_sets(reader: ZIPReader, files: PackedStringArray, tile_images: Dictionary) -> Dictionary:
@@ -238,26 +265,13 @@ static func fn_load_tile_sets(reader: ZIPReader, files: PackedStringArray, tile_
             continue
         var grid_width: int = int(typed_definition["width_tiles"])
         var grid_height: int = int(typed_definition["height_tiles"])
-        # Cell size is derived, never authored: a non-integer split is a malformed pair.
-        if grid_width < 1 or grid_height < 1 or atlas.get_width() % grid_width != 0 or atlas.get_height() % grid_height != 0:
+        var cell_size: Vector2i = fn_slice_atlas_cells(atlas, typed_definition, tile_images)
+        # A zero cell size means the grid does not divide the atlas, which makes the pair useless.
+        if cell_size == Vector2i.ZERO:
             rejected += 1
             push_error("World TileSet '%s' grid %dx%d does not divide atlas %dx%d" % [
                 set_name, grid_width, grid_height, atlas.get_width(), atlas.get_height()])
             continue
-        var cell_width_px: int = atlas.get_width() / grid_width
-        var cell_height_px: int = atlas.get_height() / grid_height
-        for cell_variant in typed_definition["tiles"]:
-            var cell: Dictionary = cell_variant
-            var terrain_key: String = str(cell.get("terrain_key", ""))
-            if terrain_key.is_empty():
-                continue
-            var cell_region: Rect2i = Rect2i(
-                int(cell["local_x"]) * cell_width_px,
-                int(cell["local_y"]) * cell_height_px,
-                cell_width_px,
-                cell_height_px,
-            )
-            tile_images[terrain_key] = normalize_rgba8(atlas.get_region(cell_region))
         raw_sets.append(typed_definition)
         source_files.append({
             "name": set_name,
@@ -271,6 +285,56 @@ static func fn_load_tile_sets(reader: ZIPReader, files: PackedStringArray, tile_
         "tile_set_files": source_files,
         "atlas_paths": atlas_paths,
     }
+
+# Reads a world package index and resolves each declared atlas into the entry shape the zip
+# writer takes: {name, image, definition}. The package-only `atlas` field is stripped because
+# a zip implies tiles/{name}.png. A set whose atlas is missing or undecodable is rejected.
+static func fn_package_tile_set_files(package_dir: String) -> Array:
+    var entries: Array = []
+    var index_path: String = package_dir.path_join(PACKAGE_INDEX_PATH)
+    var file: FileAccess = FileAccess.open(index_path, FileAccess.READ)
+    if file == null:
+        push_error("World package '%s' has no %s" % [package_dir, PACKAGE_INDEX_PATH])
+        return entries
+    var parsed: Variant = JSON.parse_string(file.get_as_text())
+    file.close()
+    var declared: Variant = (parsed as Dictionary).get("tile_sets", null) if parsed is Dictionary else null
+    if not (declared is Array):
+        push_error("World package '%s' has an invalid %s" % [package_dir, PACKAGE_INDEX_PATH])
+        return entries
+    var rejected: int = 0
+    for set_variant in declared as Array:
+        var typed_definition: Dictionary = fn_typed_tile_set(set_variant) if set_variant is Dictionary else {}
+        var set_name: String = str(typed_definition.get("key", ""))
+        # The name is both the identity and the zip filename, so an unsafe one is refused.
+        if typed_definition.is_empty() or set_name.is_empty() or set_name.contains("/") or set_name.contains(".."):
+            rejected += 1
+            push_error("World package '%s' set rejected, unusable definition or name" % package_dir)
+            continue
+        var atlas_rel: String = str(typed_definition.get("atlas", "%s/%s.png" % [TILE_DIR, set_name]))
+        var atlas_path: String = package_dir.path_join(atlas_rel)
+        var atlas: Image = png_to_image(FileAccess.get_file_as_bytes(atlas_path))
+        if atlas == null:
+            rejected += 1
+            push_error("World package '%s' set '%s' has no decodable atlas at %s" % [
+                package_dir, set_name, atlas_path])
+            continue
+        # A package declares full definitions; a zip implies the atlas path from the name.
+        typed_definition.erase("atlas")
+        entries.append({"name": set_name, "image": atlas, "definition": typed_definition})
+        print("[world] package set=%s atlas=%s size=%dx%d" % [
+            set_name, atlas_path, atlas.get_width(), atlas.get_height()])
+    print("[world] package dir=%s sets=%d rejected=%d" % [package_dir, entries.size(), rejected])
+    return entries
+
+# Packages one committed package directory into a fresh, self-contained world zip. The rebuilt
+# world carries its own TileSets, so it never falls back to the package afterwards.
+static func create_world_from_package(path: String, package_dir: String) -> bool:
+    var tile_set_files: Array = fn_package_tile_set_files(package_dir)
+    var wrote: bool = save_world(path, {}, {}, {}, {}, {}, [], [], tile_set_files)
+    print("[world] rebuild from package dir=%s path=%s sets=%d wrote=%s" % [
+        package_dir, path, tile_set_files.size(), wrote])
+    return wrote
 
 # Loads a whole world zip into memory. Returns:
 #   {"ok": true, "manifest": {...}, "screens": {id: {...}}, "tile_images": {key: Image}, "entity_overrides": {...}}
@@ -290,6 +354,8 @@ static func load_world(path: String) -> Dictionary:
         r.close()
         return {"ok": false}
     var manifest: Dictionary = parsed["screens"]
+    var data_version: String = str(parsed.get("version", ""))
+    var min_version: String = str(parsed.get("min_version", ""))
     var screens: Dictionary = {}
     var tile_images: Dictionary = {}
     var entity_overrides: Dictionary = {}
@@ -345,6 +411,8 @@ static func load_world(path: String) -> Dictionary:
     return {
         "ok": true,
         "manifest": manifest,
+        "data_version": data_version,
+        "min_version": min_version,
         "screens": screens,
         "tile_images": tile_images,
         "entity_overrides": entity_overrides,

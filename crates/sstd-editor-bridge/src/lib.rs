@@ -388,6 +388,28 @@ impl SstdBridge {
     }
 
     #[func]
+    fn verify_data_version(&self, manifest_json: GString) -> bool {
+        let store = match &self.config_store {
+            Some(s) => s,
+            None => return false,
+        };
+        let manifest: serde_json::Value = match serde_json::from_str(&manifest_json.to_string()) {
+            Ok(v) => v,
+            Err(_) => return false,
+        };
+        let Some(version) = manifest.get("version").and_then(|v| v.as_str()) else {
+            return false;
+        };
+        let Some(parts) = parse_strict_version(version) else {
+            return false;
+        };
+        if parts.len() < 3 {
+            return false;
+        }
+        store.verify_data_version(parts[0], parts[1], parts[2])
+    }
+
+    #[func]
     fn get_grid_config(&self) -> GString {
         let config = match &self.config_store {
             Some(store) => store.grid_config().ok().unwrap_or_default(),

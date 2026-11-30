@@ -211,11 +211,12 @@ fn populate_005(conn: &Connection) -> SstdResult<()> {
 // INSERT OR IGNORE keeps an operator override intact when populations re-run.
 // Loading these values into the stepper is a later mini-step, not this seed.
 fn populate_006(conn: &Connection) -> SstdResult<()> {
-    let entries: [(&str, &str); 4] = [
+    let entries: [(&str, &str); 5] = [
         ("physics.walker_speed_pps", "200.0"),
         ("physics.walker_gravity_pps2", "980.0"),
         ("physics.ground_snap_px", "16.0"),
         ("physics.fall_damage_threshold_px", "32.0"),
+        ("data_min_subversion", "0"),
     ];
     for (key, value) in &entries {
         conn.execute(
@@ -243,6 +244,25 @@ fn version_to_int(ver: &str) -> u32 {
 
 fn pop_id_to_version(id: &str) -> u32 {
     id.parse().unwrap_or(0)
+}
+
+/// Reject anything not matching strict SemVer `[0-9]+\.[0-9]+\.[0-9]+`.
+fn parse_strict_version(version: &str) -> Option<Vec<u32>> {
+    let parts: Vec<&str> = version.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    for part in &parts {
+        if !part.chars().all(|c| c.is_ascii_digit()) || part.is_empty() {
+            return None;
+        }
+    }
+    Some(
+        parts
+            .iter()
+            .map(|s| s.parse::<u32>().unwrap_or(0))
+            .collect(),
+    )
 }
 
 impl ConfigStore {
@@ -574,14 +594,30 @@ impl ConfigStore {
         Ok(())
     }
 
-    pub fn set_tile_set_category(&self, tile_set_key: &str, terrain_key: &str) -> SstdResult<()> {
-        self.conn
-            .execute(
-                "INSERT OR REPLACE INTO tile_set_categories (tile_set_key, terrain_key) VALUES (?1, ?2)",
-                rusqlite::params![tile_set_key, terrain_key],
-            )
-            .map_err(|e| crate::error::StorageError::Io(e.to_string()))?;
-        Ok(())
+    pub fn get_config_value(&self, key: &str) -> SstdResult<String> {
+        let row = self.conn.query_row(
+            "SELECT default_value FROM config WHERE key = ?1",
+            rusqlite::params![key],
+            |row| row.get(0),
+        );
+        row.map_err(|e| crate::error::StorageError::Io(e.to_string()))
+    }
+
+    /// Validate that a world's manifest version is compatible with this editor's data version.
+    /// The editor's minimum subversion (from config DB key `data_min_subversion`) must be
+    /// <= the world's patch. The caller must ensure major.minor matches exactly.
+    pub fn verify_data_version(
+        &self,
+        world_major: u32,
+        world_minor: u32,
+        world_patch: u32,
+    ) -> bool {
+        let Some(editor_min_sub) = self.get_config_value("data_min_subversion").ok() else {
+            return false
+        };
+        let editor_min = editor_min_sub.parse::<u32>().unwrap_or(0);
+        // Patch of reader must be >= config's min_subversion
+        world_patch >= editor_min
     }
 
     pub fn remove_tile_set_category(
@@ -690,7 +726,7 @@ mod tests {
     fn test_config_store_in_memory() {
         let store = ConfigStore::in_memory().unwrap();
         let configs = store.all_config().unwrap();
-        assert_eq!(configs.len(), 34);
+        assert_eq!(configs.len(), 35);
     }
 
     #[test]

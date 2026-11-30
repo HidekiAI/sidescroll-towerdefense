@@ -1,0 +1,24 @@
+{
+	"version": "0.3.0",
+	"package": "default",
+	"tile_sets": [
+		{
+			"key": "slope_grass_30deg_4x2",
+			"display_name": "30° Grass Slope 4×2",
+			"width_tiles": 4,
+			"height_tiles": 2,
+			"atlas": "tiles/slope_grass_30deg_4x2.png",
+			"tags": ["world_archive", "slope", "grassland"],
+			"tiles": [
+				{"local_x": 0, "local_y": 0, "terrain_key": "slope_grass_30deg_4x2_r0", "elevation_tiles": 0, "z_depth": 0, "sub_tile_mask": 15},
+				{"local_x": 1, "local_y": 0, "terrain_key": "slope_grass_30deg_4x2_r1", "elevation_tiles": 0, "z_depth": 0, "sub_tile_mask": 15},
+				{"local_x": 2, "local_y": 0, "terrain_key": "slope_grass_30deg_4x2_r2", "elevation_tiles": 1, "z_depth": 0, "sub_tile_mask": 15},
+				{"local_x": 3, "local_y": 0, "terrain_key": "slope_grass_30deg_4x2_r3", "elevation_tiles": 1, "z_depth": 0, "sub_tile_mask": 15},
+				{"local_x": 0, "local_y": 1, "terrain_key": "slope_grass_30deg_4x2_r4", "elevation_tiles": 0, "z_depth": -1, "sub_tile_mask": 0},
+				{"local_x": 1, "local_y": 1, "terrain_key": "slope_grass_30deg_4x2_r5", "elevation_tiles": 0, "z_depth": -1, "sub_tile_mask": 0},
+				{"local_x": 2, "local_y": 1, "terrain_key": "slope_grass_30deg_4x2_r6", "elevation_tiles": 0, "z_depth": -1, "sub_tile_mask": 0},
+				{"local_x": 3, "local_y": 1, "terrain_key": "slope_grass_30deg_4x2_r7", "elevation_tiles": 1, "z_depth": 0, "sub_tile_mask": 15}
+			]
+		}
+	]
+}
