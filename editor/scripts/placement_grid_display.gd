@@ -138,6 +138,11 @@ func _draw() -> void:
             draw_rect(Rect2(tile.x * tile_size, tile.y * tile_size, tile_size, tile_size), Color.YELLOW, false, 2)
 
 func _gui_input(event: InputEvent) -> void:
+    # The cursor is drawn from the live mouse position, so motion must invalidate the
+    # draw without a click; the draw path already bounds-checks cells outside the grid.
+    if event is InputEventMouseMotion:
+        queue_redraw()
+        return
     if event is InputEventMouseButton and event.pressed:
         var tile := pixel_to_tile(event.position)
         if event.button_index == MOUSE_BUTTON_LEFT:

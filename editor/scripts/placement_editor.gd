@@ -544,8 +544,11 @@ func _stamp_slope(base_x: int, base_y: int) -> void:
         return
     var resolved: Array[Dictionary] = grouping.resolve(base_x, base_y)
     var written: int = 0
+    # An X-flipped brush mirrors the whole arrangement's columns before any per-cell
+    # art flip, so a 4-wide set sends its leftmost tile to the click's rightmost column.
     for entry in resolved:
-        var cell_x: int = int(entry.get("x", -1))
+        var resolved_x: int = int(entry.get("x", -1))
+        var cell_x: int = base_x + (grouping.width_tiles - 1) - (resolved_x - base_x) if _selected_slope_flip_h else resolved_x
         var cell_y: int = int(entry.get("y", -1))
         if cell_x < 0 or cell_x >= _grid_w or cell_y < 0 or cell_y >= _grid_h:
             continue
@@ -744,8 +747,7 @@ func _collect_world_tiles(screens_data: Dictionary) -> Dictionary:
             var key: String = t.get("terrain", "")
             if key == "" or key == "air" or tiles.has(key):
                 continue
-            if not WorldArchive.is_allowed_terrain_key(key):
-                continue
+            # The readable PNG is the save gate; load applies the same rule via tile_images.
             var img := get_tile_image(key)
             if img:
                 tiles[key] = img

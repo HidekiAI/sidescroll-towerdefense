@@ -7,7 +7,61 @@
 > retained as the historical record only. A cold-start session should read this block
 > and stop.
 
-**2026-11-30 TileSet-sized placement cursor shipped; #262 closed after in-app verification (newest).**
+**2026-11-30, IN FLIGHT: three defects in the shipped #262 slope brushes, tracked together in #263
+(combined slope brush defects, https://github.com/HidekiAI/sidescroll-towerdefense/issues/263).**
+Objective, and nothing else: (1) set-level X-flip must mirror the 4-wide TileSet arrangement first,
+then flip each tile, so a click at `(0,0)` places the whole set mirrored (`(0,0)->(3,0)`); (2) a
+Placement save must carry placed slope tiles into `world.zip` and survive reload, by accepting any
+terrain key whose `tiles/{key}.png` is in the archive; (3) the 4x2 cursor must follow mouse motion
+without a click. Scope decision: do not hardcode slope keys into `CANONICAL_TERRAIN`, do not persist
+the TileSet atlas (#261 stays open), and do not do undo / #239 / #260 / Phase II tuning / threshold
+`0.15` / signed-off slope publish. One agent only, no subagents; assistant writes production logic
+and every guard; walkthrough and independent reviews waived; ask once before push/merge and before
+any outward GitHub write beyond #263's creation; stage explicit paths only (never `git add -A`,
+`.uid` files, untracked art, or gitignored `editor/world.zip`).
+
+Working branch `local/fix/slope-brush-regressions` from `trunk`, uncommitted. Plan of record:
+`docs/PLAN-2026-11-30-slope-brush-regressions.md` (has a `## Mini-checkpoints` ledger). Root causes
+verified: `_stamp_slope()` keeps each resolved `entry.x` with no column remap
+(`placement_editor.gd:541-569`); `WorldArchive.is_allowed_terrain_key()` accepts only canonical or
+`stamp_` keys so slope keys are rejected on both save collectors and on load
+(`world_archive.gd:52-57`, `:340`, `placement_editor.gd:747`, `map_editor.gd:1116`);
+`placement_grid_display.gd::_gui_input()` has no mouse-motion arm so `_draw()` never re-invalidates.
+A read-only probe of local `editor/world.zip` returned `ok=false`, `illegal terrain key
+'slope_grass_30deg_4x2_r0'`, `screens=0`, `tile_images=0`.
+
+**Exact in-flight step: all three fixes applied, guards GREEN, mutation battery clean, gates all
+green; nothing committed yet and no outward write beyond #263's creation.** RED evidence before
+the fix (exit 1): slope brush `failures=26`, slope world.zip both collectors drop the key and load
+rejects it twice, cursor two motions add zero draws. The cursor guard first used a
+`queue_redraw()`-overriding spy; Godot 4.7.2 refuses that with `Parse Error: ... overrides a method
+from native class "CanvasItem"`, so it was replaced with a `draw`-signal observer and the spy file
+was deleted. Fixes: `placement_editor.gd::_stamp_slope()` mirrors columns before the per-cell art
+flip; `world_archive.gd::is_allowed_terrain_key()` accepts a key present in `tile_images` and
+`load_world()` passes that bank; both `_collect_world_tiles()` copies gate on a readable PNG;
+`placement_grid_display.gd::_gui_input()` redraws on mouse motion.
+
+Mutation battery 2026-11-30: 4 mutants, 0 VOID, all FIRED
+(`/tmp/user/1000/opencode/sstd-slope-mutations.sh`, throwaway
+`/tmp/user/1000/opencode/sstd-mutant-editor/`, `sstd-mutant-M{1,2,3,4}-*.log`). The throwaway
+needed one `--headless --import` first or the global `class_name` cache was missing and three
+mutants were VOID parse errors. Gates 2026-11-30, Godot 4.7.2, all exit 0 (`overall=0` in
+`sstd-slope-regression-gates.log`): three new suites, the four standing GDScript suites, and
+`cargo test -p sstd-core` (160 passed / 0 failed, so the old "110 tests" note is stale).
+`test_screen_store` is now GREEN including `world-shared tile stored exactly once` - the issue
+#85 ZIPPacker directory-entry assertion has since been fixed.
+
+**NEXT MOVE, in runnable order:** (1) commit the explicit paths on
+`local/fix/slope-brush-regressions` with a `#263` reference - stage only the four scripts, the
+three test files and the two docs files; never `git add -A`, `.uid` files, untracked art under
+`editor/assets/samples/fixed/`, or gitignored `editor/world.zip`; (2) ask ONCE for push/merge
+permission and for any outward GitHub write beyond #263's creation; on yes, push by explicit
+`origin`, ff-only merge to `trunk`, push trunk, then offer to delete the local branch, and comment
+or close #263 with the fix evidence; remote branch deletion is handed to @me as a command, never
+run by the assistant. No undo, #239, #260, Phase II tuning, threshold `0.15`, or signed-off slope
+publish without a fresh explicit go-ahead; #261 stays open.
+
+**2026-11-30 TileSet-sized placement cursor shipped; #262 closed after in-app verification.**
 @me confirmed the normal and X-flip brushes from #262 (Placement-tab slope brushes) both appear
 and place correctly in the app, so that feature is verified. Undo was RECORDED, NOT implemented:
 the comment at https://github.com/HidekiAI/sidescroll-towerdefense/issues/34#issuecomment-7264894465

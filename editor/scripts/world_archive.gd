@@ -49,10 +49,12 @@ static func resolve_world_pointer(path: String) -> String:
         return pkg
     return ""
 
-static func is_allowed_terrain_key(key: String) -> bool:
+# A world may carry its own PNG for a key (tiles/{key}.png); that PNG is the authority
+# for allowing the key, so caller-supplied tile_images are checked before the canonical list.
+static func is_allowed_terrain_key(key: String, tile_images: Dictionary = {}) -> bool:
     if key.is_empty():
         return false
-    if key.begins_with("stamp_"):
+    if key.begins_with("stamp_") or tile_images.has(key):
         return true
     return CANONICAL_TERRAIN.has(key)
 
@@ -329,15 +331,15 @@ static func load_world(path: String) -> Dictionary:
             if typeof(file_json) == TYPE_DICTIONARY and file_json.has("layers"):
                 layers = file_json["layers"]
     r.close()
-    # Validate per-doc rule: a world may only reference canonical terrain types or
-    # stamp_* decorative art. Introducing a new gameplay type (e.g. "hotspring")
-    # is rejected even if a tile PNG exists for it.
+    # Validate per-doc rule: a world may reference canonical terrain, stamp_* art, or
+    # any key it carries a PNG for. An unbacked invented type (e.g. "hotspring") is
+    # still rejected, so a PNG inside the archive is the only new-key authority.
     for id in screens:
         for t in screens[id].get("tiles", []):
             var key: String = t.get("terrain", "")
             if key == "" or key == "air":
                 continue
-            if not is_allowed_terrain_key(key):
+            if not is_allowed_terrain_key(key, tile_images):
                 push_error("World rejected: illegal terrain key '%s' in screen %d" % [key, id])
                 return {"ok": false}
     return {

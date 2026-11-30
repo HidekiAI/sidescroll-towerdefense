@@ -1113,8 +1113,7 @@ func _collect_world_tiles(screens_data: Dictionary) -> Dictionary:
             var key: String = t.get("terrain", "")
             if key == "" or key == "air" or tiles.has(key):
                 continue
-            if not WorldArchive.is_allowed_terrain_key(key):
-                continue
+            # The readable PNG is the save gate; load applies the same rule via tile_images.
             var img := get_tile_image(key)
             if img:
                 tiles[key] = img

@@ -102,6 +102,20 @@ func _check_cells(placement: Control, base_x: int, base_y: int, flip_h: bool, la
             "%s flip_h on cell %d is %s" % [label, cell_index, str(flip_h)])
 
 
+# Asserts the mirrored stamp maps local column k to width_tiles-1-k, keeping the art flip.
+func _check_mirrored_cells(placement: Control, base_x: int, base_y: int, label: String) -> void:
+    for cell_index in range(CELL_COUNT):
+        var local_col: int = cell_index % GRID_COLUMNS
+        var local_row: int = cell_index / GRID_COLUMNS
+        var cell_x: int = base_x + (GRID_COLUMNS - 1 - local_col)
+        var cell_y: int = base_y + local_row
+        _check(String(placement.get_tile(cell_x, cell_y)) == _terrain_key(cell_index),
+            "%s mirrors %s to %d,%d" % [label, _terrain_key(cell_index), cell_x, cell_y])
+        var tile_data: Dictionary = placement.get_tile_data(cell_x, cell_y)
+        _check(bool(tile_data.get("flip_h", false)),
+            "%s keeps flip_h on mirrored cell %d" % [label, cell_index])
+
+
 # Asserts the reported cursor rectangle matches the currently selected brush.
 func _check_footprint(placement: Control, expected_w_tiles: int, expected_h_tiles: float, anchor_top: bool, label: String) -> void:
     var footprint: Dictionary = placement.get_selected_footprint()
@@ -156,26 +170,26 @@ func _run() -> void:
     _select_brush(placement, int(brushes["mirrored"]))
     _check_footprint(placement, GRID_COLUMNS, GRID_ROWS, true, "X-flip slope")
 
-    # Mirrored stamp writes the same keys with flip_h set on every cell.
+    # Mirrored stamp mirrors the set columns, then flips each tile's art.
     placement.place_at(MIRROR_BASE_X, MIRROR_BASE_Y)
-    _check_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, true, "mirrored stamp")
+    _check_mirrored_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, "mirrored stamp")
 
     # A repeated stamp on the same origin is safe and leaves the same eight cells.
     placement.place_at(MIRROR_BASE_X, MIRROR_BASE_Y)
-    _check_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, true, "back-to-back stamp")
+    _check_mirrored_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, "back-to-back stamp")
 
-    # The flip must survive the screen cache format and a restore.
+    # Both mirrors must survive the screen cache format and a restore.
     var serialized: Dictionary = placement._serialize()
     _check(bool(_serialized_entry(serialized, MIRROR_BASE_X, MIRROR_BASE_Y).get("flip_h", false)),
         "serialized tile keeps flip_h")
     placement._apply_screen(serialized)
-    _check_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, true, "restored stamp")
+    _check_mirrored_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, "restored stamp")
 
-    # The Map tab receives the same terrain and flip flags on tab switch.
+    # The Map tab receives the mirrored terrain and flip flags on tab switch.
     var grid: Dictionary = placement.get_tile_grid()
     map_editor.set_tile_grid(grid["tiles"], grid["tile_data"])
-    _check(String(map_editor.get_tile(MIRROR_BASE_X, MIRROR_BASE_Y)) == _terrain_key(0),
-        "map grid receives the stamped terrain key")
+    _check(String(map_editor.get_tile(MIRROR_BASE_X, MIRROR_BASE_Y)) == _terrain_key(3),
+        "map grid receives the mirrored terrain key")
     _check(bool(map_editor.get_tile_data(MIRROR_BASE_X, MIRROR_BASE_Y).get("flip_h", false)),
         "map grid receives flip_h")
 
@@ -190,8 +204,8 @@ func _run() -> void:
     _check(cached.has("tiles"), "placed screen cache carries tiles")
     if cached.has("tiles"):
         var cached_entry: Dictionary = _serialized_entry(cached, BASE_X, BASE_Y)
-        _check(String(cached_entry.get("terrain", "")) == _terrain_key(0),
-            "cached tile carries the slope terrain key")
+        _check(String(cached_entry.get("terrain", "")) == _terrain_key(3),
+            "cached tile carries the mirrored slope terrain key")
 
     # Stamping on an unplaced screen registers it so the cache has a coordinate.
     placement._screen_id = UNPLACED_SCREEN_ID
