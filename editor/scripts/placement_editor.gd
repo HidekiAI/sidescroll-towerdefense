@@ -221,10 +221,20 @@ func get_placements() -> Array[Dictionary]:
     return result
 
 func get_selected_footprint() -> Dictionary:
-    if _selected_entity_key.is_empty():
-        return {"w_tiles": 0, "h_tiles": 0}
-    var def := _entity_def(_selected_entity_key)
-    return {"w_tiles": def["width_tiles"], "h_tiles": def["height_tiles"]}
+    # Slope brushes reserve the full TileSet rectangle, anchored where the brush was clicked.
+    var slope_grouping: TileSetGrouping = null if _selected_slope_key.is_empty() else _find_slope_grouping(_selected_slope_key)
+    if slope_grouping != null:
+        return {
+            "w_tiles": slope_grouping.width_tiles,
+            "h_tiles": slope_grouping.height_tiles,
+            "anchor_top": true,
+        }
+    # Entity brushes keep the original footprint contract and bottom anchor.
+    var def: Dictionary = {} if _selected_entity_key.is_empty() else _entity_def(_selected_entity_key)
+    return {
+        "w_tiles": def.get("width_tiles", 0),
+        "h_tiles": def.get("height_tiles", 0),
+    }
 
 func _on_select_entity(index: int) -> void:
     if index < 0 or index >= entity_palette.item_count:

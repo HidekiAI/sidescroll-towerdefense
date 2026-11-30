@@ -7,33 +7,46 @@
 > retained as the historical record only. A cold-start session should read this block
 > and stop.
 
-**2026-11-29 Placement-tab slope brush shipped to trunk; awaiting @me's in-app check (newest).**
-Objective: add the world.zip no-reference slope TileSet to the Placement tab as two brushes,
-normal and X-mirrored, so @me can place both slopes there and test them. Issue #262
-(Placement-tab slope brush) stays OPEN until that in-app check; the ticket-first plan is
-`docs/PLAN-2026-11-29-placement-slope-brush.md`. Shipped as `59d75f3` on
-`feat/placement-slope-brush`, branched from `trunk` at `14f0819`; the branch was pushed to
-`origin`, fast-forward merged into `trunk` and trunk pushed as `14f0819..59d75f3`. Run
-`git -C sidescroll-towerdefense rev-parse --short HEAD` for the current tip. Implemented:
-`_refresh_palette()` appends two metadata-tagged brushes to the existing palette `ItemList`;
-`_on_select_entity()` and `place_at()` branch on that metadata; `_stamp_slope()` reuses
-`TileSetGrouping.resolve()` to write terrain into Placement's grid with per-cell `flip_h`,
-registers an unplaced screen before caching and logs each stamp; `_serialize()` /
-`_apply_screen()` keep the flip flags; `placement_editor.get_tile_grid()` and
-`map_editor.set_tile_grid()` carry the grid across the tab switch in `main.gd`. The RED guard
-`editor/tests/test_placement_slope_brush.gd` went from exit 1 (missing seams) to exit 0 with
-74 assertions; the mutation battery reports `fired=3 void=0 refuted=0 restored=yes`
-(`sstd-placement-slope-brush-mutations.log`); all 11 gates exit 0 in
-`sstd-placement-slope-brush-gates.log` (six GDScript suites, `cargo test -p sstd-core`,
-`cargo build`, `cargo fmt --check`, `git diff --check`, headless boot). Whole-workspace
-`cargo clippy -- -D warnings` fails on untouched `tools/slice-layers` and `tools/import-tiles`;
-scoped `cargo clippy -p sstd-core -- -D warnings` exits 0 and this change touches no Rust. Next
-move: @me verifies both brushes in the Placement tab palette (normal and X-flip). Re-run
-`bash /tmp/user/1000/opencode/sstd-placement-slope-brush-gates.sh` if the tree has moved since
-the logged run. The walkthrough/reviews were waived for this task. #261 (world.zip TileSets in
-map and terrain editors) is merged and stays OPEN until @me verifies it in the app. #239
-(two-phase slope source-art preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay
-OPEN; threshold `0.15` stays unapproved; signed-off slope publish stays paused.
+**2026-11-30 TileSet-sized placement cursor implemented locally; push, merge and #262 close pending (newest).**
+@me confirmed the normal and X-flip brushes from #262 (Placement-tab slope brushes) both appear
+and place correctly in the app, so that feature is verified. Undo was RECORDED, NOT implemented:
+the comment at https://github.com/HidekiAI/sidescroll-towerdefense/issues/34#issuecomment-7264894465
+on #34 (general 256-step undo/redo across three editors) proposes a first slice of one in-memory
+snapshot per Placement-tab action, cleared on screen switch or Save, with the 256-step stack kept
+as the later goal; the same comment carries the cursor request. Current objective is only the
+cursor. `placement_editor.gd:get_selected_footprint()` now reports the selected slope grouping's
+`width_tiles` / `height_tiles` with `anchor_top: true`; `placement_grid_display.gd` already draws
+that rectangle top-left at the clicked cell, so it was not touched. A 4x2 brush now shows 4 columns
+by 2 rows for both the normal and X-flip brush; entity brushes keep their bottom-anchored footprint.
+Ticket-first plan: `docs/PLAN-2026-11-30-slope-footprint-cursor.md`. Work is on local branch
+`local/feat/slope-footprint-cursor` branched from `b497592`; rename to
+`feat/slope-footprint-cursor` before the first push. Run `git -C sidescroll-towerdefense
+log --oneline -3` for the exact committed tip. The RED run exited 1 with exactly six failures
+(width, height and anchor for both slope brushes); green is exit 0 with 83 assertions in
+`/tmp/user/1000/opencode/sstd-slope-footprint-green.log`; the two-mutant battery
+`/tmp/user/1000/opencode/sstd-slope-footprint-mutations.sh` reported both FIRED (2 anchor, 4
+dimension failures) with the guard file unchanged. All 11 gates exit 0 (`overall=0` in
+`sstd-placement-slope-brush-gates.log`). Next move in runnable order: (1) ask @me ONCE for push
+permission; (2) on approval rename the branch, push by explicit `origin`, ff-only merge into
+`trunk` and push trunk; (3) close #262 with a comment citing `59d75f3` and wiki pages
+`TDD_World-Editor` / `TDD_World-Archive`; (4) offer to delete the merged local branches. One agent
+only, no subagents; the assistant wrote the production logic and every guard, and the walkthrough
+and independent reviews were waived for this task. #261 (world.zip TileSets in map and terrain
+editors) is merged and stays OPEN until @me verifies it in the app. #239 (two-phase slope source-art
+preprocessing) and #260 (auto-bounding detects 1-4 px pitches) stay OPEN; threshold `0.15` stays
+unapproved; signed-off slope publish stays paused. Do not start #239, #260 or Phase II tuning, or
+implement undo, without a fresh explicit go-ahead.
+
+**2026-11-29 Placement-tab slope brush shipped to trunk (historical).** #262
+(Placement-tab slope brush) was implemented as two metadata-tagged brushes in
+`placement_editor.gd:_refresh_palette()`, with `_on_select_entity()` / `place_at()` branching on the
+metadata and `_stamp_slope()` reusing `TileSetGrouping.resolve()` to write terrain with per-cell
+`flip_h`; serialization and the Map-tab handoff carry the grid and flip flags. Shipped as `59d75f3`
+on `feat/placement-slope-brush`, pushed to `origin`, ff-only merged into `trunk` and pushed as
+`14f0819..59d75f3`. Its RED guard reached 74 assertions, three mutants fired, and all 11 gates
+exited 0. Re-run `bash /tmp/user/1000/opencode/sstd-placement-slope-brush-gates.sh` if the tree has
+moved since the logged run. Whole-workspace clippy is red on untouched `tools/slice-layers` and
+`tools/import-tiles`; scoped `cargo clippy -p sstd-core -- -D warnings` exits 0.
 
 **2026-11-28 world.zip TileSet implemented and shipped, gates green (historical).** #261 (load
 world.zip TileSets into the map-editor palette) is implemented on `feat/world-zip-tilesets` from

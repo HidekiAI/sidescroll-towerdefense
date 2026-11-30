@@ -20,6 +20,7 @@ const MIRROR_BASE_Y: int = 2
 const PLACED_SCREEN_ID: int = 2
 const UNPLACED_SCREEN_ID: int = 99
 const EXPECTED_BRUSH_COUNT: int = 2
+const ENTITY_PALETTE_INDEX: int = 0
 
 var _failures: int = 0
 var _checks: int = 0
@@ -101,6 +102,17 @@ func _check_cells(placement: Control, base_x: int, base_y: int, flip_h: bool, la
             "%s flip_h on cell %d is %s" % [label, cell_index, str(flip_h)])
 
 
+# Asserts the reported cursor rectangle matches the currently selected brush.
+func _check_footprint(placement: Control, expected_w_tiles: int, expected_h_tiles: float, anchor_top: bool, label: String) -> void:
+    var footprint: Dictionary = placement.get_selected_footprint()
+    _check(int(footprint.get("w_tiles", 0)) == expected_w_tiles,
+        "%s cursor width is %d tiles" % [label, expected_w_tiles])
+    _check(float(footprint.get("h_tiles", 0)) == expected_h_tiles,
+        "%s cursor height is %s tiles" % [label, str(expected_h_tiles)])
+    _check(bool(footprint.get("anchor_top", false)) == anchor_top,
+        "%s cursor anchor_top is %s" % [label, str(anchor_top)])
+
+
 # Finds one serialized tile entry by coordinate; missing entries are reported as a failure.
 func _serialized_entry(serialized: Dictionary, cell_x: int, cell_y: int) -> Dictionary:
     for entry_variant in serialized.get("tiles", []):
@@ -132,13 +144,19 @@ func _run() -> void:
         _finish()
         return
 
-    # Normal stamp writes the grouping's eight cells without a flip.
+    # Normal slope reports the full TileSet rectangle anchored at the clicked cell.
     _select_brush(placement, int(brushes["normal"]))
+    _check_footprint(placement, GRID_COLUMNS, GRID_ROWS, true, "normal slope")
+
+    # Normal stamp writes the grouping's eight cells without a flip.
     placement.place_at(BASE_X, BASE_Y)
     _check_cells(placement, BASE_X, BASE_Y, false, "normal stamp")
 
-    # Mirrored stamp writes the same keys with flip_h set on every cell.
+    # X-flip keeps the same rectangle, still anchored at the clicked cell.
     _select_brush(placement, int(brushes["mirrored"]))
+    _check_footprint(placement, GRID_COLUMNS, GRID_ROWS, true, "X-flip slope")
+
+    # Mirrored stamp writes the same keys with flip_h set on every cell.
     placement.place_at(MIRROR_BASE_X, MIRROR_BASE_Y)
     _check_cells(placement, MIRROR_BASE_X, MIRROR_BASE_Y, true, "mirrored stamp")
 
@@ -185,5 +203,10 @@ func _run() -> void:
     if unplaced_pos != Vector2i(-1, -1):
         var unplaced_cache: Dictionary = store.get_cache(unplaced_pos.x, unplaced_pos.y)
         _check(unplaced_cache.has("tiles"), "registered screen cache carries tiles")
+
+    # Entity brushes keep their def-derived footprint and the original bottom anchor.
+    var entity_def: Dictionary = placement._entity_defs[ENTITY_PALETTE_INDEX]
+    _select_brush(placement, ENTITY_PALETTE_INDEX)
+    _check_footprint(placement, int(entity_def["width_tiles"]), float(entity_def["height_tiles"]), false, "entity")
 
     _finish()
