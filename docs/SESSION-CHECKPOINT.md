@@ -31,7 +31,8 @@ A read-only probe of local `editor/world.zip` returned `ok=false`, `illegal terr
 'slope_grass_30deg_4x2_r0'`, `screens=0`, `tile_images=0`.
 
 **Exact in-flight step: all three fixes applied, guards GREEN, mutation battery clean, gates all
-green; nothing committed yet and no outward write beyond #263's creation.** RED evidence before
+green, and committed locally as `064fd6e` on `local/fix/slope-brush-regressions`; no push, merge
+or outward write beyond #263's creation.** RED evidence before
 the fix (exit 1): slope brush `failures=26`, slope world.zip both collectors drop the key and load
 rejects it twice, cursor two motions add zero draws. The cursor guard first used a
 `queue_redraw()`-overriding spy; Godot 4.7.2 refuses that with `Parse Error: ... overrides a method
@@ -51,14 +52,13 @@ mutants were VOID parse errors. Gates 2026-11-30, Godot 4.7.2, all exit 0 (`over
 `test_screen_store` is now GREEN including `world-shared tile stored exactly once` - the issue
 #85 ZIPPacker directory-entry assertion has since been fixed.
 
-**NEXT MOVE, in runnable order:** (1) commit the explicit paths on
-`local/fix/slope-brush-regressions` with a `#263` reference - stage only the four scripts, the
-three test files and the two docs files; never `git add -A`, `.uid` files, untracked art under
-`editor/assets/samples/fixed/`, or gitignored `editor/world.zip`; (2) ask ONCE for push/merge
-permission and for any outward GitHub write beyond #263's creation; on yes, push by explicit
-`origin`, ff-only merge to `trunk`, push trunk, then offer to delete the local branch, and comment
-or close #263 with the fix evidence; remote branch deletion is handed to @me as a command, never
-run by the assistant. No undo, #239, #260, Phase II tuning, threshold `0.15`, or signed-off slope
+**NEXT MOVE, in runnable order:** (1) ask ONCE for push/merge permission and for any outward
+GitHub write beyond #263's creation; on yes, rename `local/fix/slope-brush-regressions` to
+`fix/slope-brush-regressions` (the `local/` namespace is refused by the push guard), push by
+explicit `origin`, ff-only merge to `trunk`, push trunk, then offer to delete the local branch,
+and comment or close #263 with the fix evidence; remote branch deletion is handed to @me as a
+command, never run by the assistant. Never `git add -A`, `.uid` files, untracked art under
+`editor/assets/samples/fixed/`, or gitignored `editor/world.zip`. No undo, #239, #260, Phase II tuning, threshold `0.15`, or signed-off slope
 publish without a fresh explicit go-ahead; #261 stays open.
 
 **2026-11-30 TileSet-sized placement cursor shipped; #262 closed after in-app verification.**
