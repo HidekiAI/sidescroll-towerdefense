@@ -4,6 +4,9 @@ const _GodotTileSetGrouping := preload("res://scripts/resources/godot_tileset_gr
 const _ScreenMinimapDialog := preload("res://scenes/screen_minimap_dialog.tscn")
 const _TilePalette := preload("res://scripts/tile_palette.gd")
 const WORLD_PATH := "res://world.json"
+# Committed source of truth for the canonical world-archive tile sets (the slope
+# brushes). Used as a fallback when a loaded world package carries no companions.
+const DEFAULT_TILE_SETS_PATH := "res://default_package/tilesets.json"
 
 var _grid_w: int = 60
 var _grid_h: int = 33
@@ -493,8 +496,12 @@ func _load_tile_sets() -> void:
 # Replaces only the groupings owned by the world archive, leaving authored .tres sets in place.
 func restore_world_tile_sets(raw_sets: Array, source_files: Array) -> void:
     _tile_set_groupings = _tile_set_groupings.filter(func(ts): return not ts.tags.has("world_archive"))
+    # A world package may carry no tile-set companions (older saves, or a zip written before
+    # the per-PNG companion format landed). Fall back to the committed default package so the
+    # canonical world-archive slope brushes still reach the Map and Placement palettes.
+    var effective_sets: Array = raw_sets if not raw_sets.is_empty() else _default_tile_sets()
     var accepted: int = 0
-    for source_variant in raw_sets:
+    for source_variant in effective_sets:
         # A malformed companion is logged and skipped rather than breaking the whole palette.
         if not (source_variant is Dictionary):
             continue
@@ -505,9 +512,17 @@ func restore_world_tile_sets(raw_sets: Array, source_files: Array) -> void:
         accepted += 1
     _world_tile_sets_raw = raw_sets.duplicate(true)
     _world_tile_set_files = source_files.duplicate(true)
-    _log_import("map", "world tilesets: %d loaded, %d rejected" % [
-        accepted, raw_sets.size() - accepted])
+    _log_import("map", "world tilesets: %d loaded, %d rejected (fallback to default package: %s)" % [
+        accepted, effective_sets.size() - accepted, str(raw_sets.is_empty())])
     _refresh_tile_palette()
+
+# Reads the committed default-package tile-set definitions, the canonical source of the
+# world-archive slope sets when a loaded world carries none of its own.
+func _default_tile_sets() -> Array:
+    if not FileAccess.file_exists(DEFAULT_TILE_SETS_PATH):
+        return []
+    var parsed_index: Variant = JSON.parse_string(FileAccess.get_file_as_string(DEFAULT_TILE_SETS_PATH))
+    return (parsed_index as Dictionary).get("tile_sets", []) if parsed_index is Dictionary else []
 
 func _wrap_godot_tileset(ts: TileSet) -> void:
     if ts.get_source_count() < 1:
