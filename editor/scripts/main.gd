@@ -199,6 +199,12 @@ func on_world_loaded(data: Dictionary) -> void:
 		# handed over empty while `_wire_editors` ran, and only got its screens afterwards.
 		simulator_world_view.refresh_ground()
 	# Keep the Placement tab's slope brushes in sync with the world's TileSets.
+	# Populate map_editor's tile set groupings from world data so they reach the palette.
+	if map_editor and map_editor.has_method("restore_world_tile_sets"):
+		map_editor.restore_world_tile_sets(
+			data.get("tile_sets", []) as Array,
+			data.get("tile_set_files", []) as Array
+		)
 	refresh_placement_palette()
 	print("[main] World loaded: %d terrain overrides, %d world entity defs, avatar at %s" % [
 		_terrain_overrides.size(), _world_entity_defs.size(),
