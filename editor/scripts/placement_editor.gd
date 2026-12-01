@@ -26,6 +26,7 @@ var _main: Node
 
 var _store: ScreenStore
 var _screen_pos: Vector2i = Vector2i.ZERO
+var _last_tile: Vector2i = Vector2i.ZERO
 var _clipboard: Dictionary = {}
 
 @onready var entity_palette: ItemList = $LeftPanel/EntityPalette
@@ -496,6 +497,7 @@ func _update_hud() -> void:
     var pos := placement_grid.get_local_mouse_position()
     var tx := clampi(int(pos.x / placement_grid.tile_size), 0, _grid_w - 1)
     var ty := clampi(int(pos.y / placement_grid.tile_size), 0, _grid_h - 1)
+    _last_tile = Vector2i(tx, ty)  # remember the hovered tile for the brush erase button
     var base := _screen_pos if _is_current_placed() else Vector2i.ZERO
     var wx := base.x * _grid_w + tx
     var wy := base.y * _grid_h + ty
@@ -514,9 +516,21 @@ func _input(event: InputEvent) -> void:
     if event is InputEventMouseMotion:
         _update_hud()
     if event is InputEventKey and event.pressed and not event.echo:
+        if event.is_control_pressed() and event.keycode == KEY_S:
+            # Ctrl+S: save the current world (same as the Save button / File > Save).
+            _on_save()
+            get_viewport().set_input_as_handled()
+            return
+        if event.is_control_pressed() and event.keycode == KEY_O:
+            # Ctrl+O: reload the last saved world (same as File > Open).
+            _reload_last_world()
+            get_viewport().set_input_as_handled()
+            return
         if event.keycode == KEY_H or event.keycode == KEY_I or event.keycode == KEY_M:
             hud_label.visible = not hud_label.visible
             get_viewport().set_input_as_handled()
+
+# Reload the last saved world from the bridge config (dirty-guarded, like File > Open).
 
 func place_at(tile_x: int, tile_y: int) -> void:
     if tile_x < 0 or tile_x >= _grid_w or tile_y < 0 or tile_y >= _grid_h:
@@ -634,10 +648,34 @@ func _mark_dirty() -> void:
         _main.mark_dirty()
 
 func _on_clear() -> void:
-    _placements.clear()
+    var footprint := get_selected_footprint()
+    var w_tiles: int = max(int(footprint.get("w_tiles", 1)), 1)
+    var h_tiles: int = max(int(footprint.get("h_tiles", 1)), 1)
+    # Erase by brush footprint at the last mouse tile position,
+    # or at screen centre if mouse is outside the grid.
+    var mx: int = _last_tile.x
+    var my: int = _last_tile.y
+    # If mouse is outside valid grid, use screen centre.
+    if mx < 0 or mx >= _grid_w or my < 0 or my >= _grid_h:
+        mx = _grid_w / 2
+        my = _grid_h / 2
+    _erase_at(mx, my)
     _mark_dirty()
     _populate_terrain()
-    info_label.text = "Reset to default"
+    info_label.text = "Screen cleared by brush (size %dx%d)" % [w_tiles, h_tiles]
+
+# Erase placements intersecting the brush footprint at (tile_x, tile_y).
+func _erase_at(tile_x: int, tile_y: int) -> void:
+    var w_tiles: int = max(get_selected_footprint().get("w_tiles", 1), 1)
+    var h_tiles: int = max(get_selected_footprint().get("h_tiles", 1), 1)
+    var ox := tile_x - w_tiles / 2
+    var oy := tile_y - h_tiles / 2
+    for xo in range(w_tiles):
+        for yo in range(h_tiles):
+            var cx := ox + xo
+            var cy := oy + yo
+            if cx >= 0 and cx < _grid_w and cy >= 0 and cy < _grid_h:
+                remove_at(cx, cy)
 
 func _serialize() -> Dictionary:
     var tiles_out: Array[Dictionary] = []
@@ -733,6 +771,18 @@ func _on_save() -> void:
     dialog.canceled.connect(func() -> void: dialog.queue_free())
     dialog.close_requested.connect(func() -> void: dialog.queue_free())
     dialog.popup_centered(Vector2i(600, 400))
+
+# Reload the last saved world from the bridge config (dirty-guarded, like File > Open).
+func _reload_last_world() -> void:
+    var path := ""
+    if _main and _main.has_method("_get_last_map_path"):
+        path = _main._get_last_map_path()
+    if path.is_empty():
+        info_label.text = "No last saved world to reload"
+        return
+    if path.begins_with("res://"):
+        path = path.replace("res://", "res://")  # normalize for path handling
+    _on_import_file_guarded(path)
 
 func _collect_entity_overrides() -> Dictionary:
     return {}
