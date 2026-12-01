@@ -93,6 +93,23 @@ func _refresh_palette() -> void:
             entity_palette.set_item_metadata(brush_index, {
                 "kind": "slope", "key": grouping.key, "flip_h": mirror,
             })
+    # If a slope selection was saved, restore it on the rebuilt palette.
+    if not _selected_slope_key.is_empty():
+        _select_slope_brush(_selected_slope_key, _selected_slope_flip_h)
+
+
+# Selects the slope brush matching (key, flip_h) in the palette, if present.
+func _select_slope_brush(key: String, flip_h: bool) -> void:
+    for i in range(entity_palette.item_count):
+        var metadata: Variant = entity_palette.get_item_metadata(i)
+        if not (metadata is Dictionary):
+            continue
+        var brush: Dictionary = metadata as Dictionary
+        if String(brush.get("kind", "")) == "slope" \
+           and String(brush.get("key", "")) == key \
+           and bool(brush.get("flip_h", false)) == flip_h:
+            entity_palette.select(i)
+            return
 
 
 # Accepts the groupings main.gd already passes to the Terrain editor; only world-archive sets

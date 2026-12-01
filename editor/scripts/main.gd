@@ -19,6 +19,8 @@ var _framework_terrains: Array[Dictionary] = []
 var _framework_entities: Array[Dictionary] = []
 var _terrain_overrides: Dictionary = {}
 var _world_entity_defs: Array = []
+var _saved_slope_key: String = ""
+var _saved_slope_flip_h: bool = false
 
 var tabs: TabContainer
 var terrain_editor: Node
@@ -360,6 +362,12 @@ func _on_tab_changed(tab: int) -> void:
 	var tab_was: int = current_tab
 	current_tab = tab
 	print("[%s] Switched to tab" % get_current_tab_name())
+
+	# Save slope selection state when leaving Placement tab
+	if tab_was == 3 and placement_editor != null:
+		_saved_slope_key = String(placement_editor._selected_slope_key)
+		_saved_slope_flip_h = bool(placement_editor._selected_slope_flip_h)
+
 	if tab == 0:
 		terrain_editor.set_tile_set_groupings(map_editor._tile_set_groupings)
 		_sync_tile_set_categories_to_db()
@@ -378,7 +386,14 @@ func _on_tab_changed(tab: int) -> void:
 		placement_editor.set_entity_defs(entity_editor.get_entity_defs())
 		placement_editor.set_tile_bank(map_editor.get_tile_bank())
 		placement_editor.set_tile_set_groupings(map_editor._tile_set_groupings)
+		# Restore slope selection before refreshing palette so internal state is correct.
+		if _saved_slope_key != "":
+			placement_editor._selected_slope_key = _saved_slope_key
+			placement_editor._selected_slope_flip_h = _saved_slope_flip_h
 		placement_editor._refresh_palette()
+		# After palette rebuild, re-select the matching brush in the UI.
+		if _saved_slope_key != "":
+			placement_editor._select_slope_brush(_saved_slope_key, _saved_slope_flip_h)
 		placement_editor._screen_id = map_editor._screen_id
 		placement_editor.screen_spin.set_value_no_signal(placement_editor._screen_id)
 		placement_editor._sync_position_from_id()

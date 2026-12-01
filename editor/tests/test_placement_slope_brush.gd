@@ -45,6 +45,45 @@ func _finish() -> void:
     quit(0 if _failures == 0 else 1)
 
 
+# Tab-round-trip guard: selecting the X-flipped slope brush, then simulating a
+# tab switch (set_tile_set_groupings + _refresh_palette), must leave the X-flip
+# brush selected. The same lifecycle runs when leaving/entering Placement via main.gd.
+func _test_tab_round_trip_preserves_xflip(placement: Control) -> void:
+    var brushes: Dictionary = _brush_indices(placement.entity_palette)
+    if brushes.size() != EXPECTED_BRUSH_COUNT:
+        return
+
+    # Select the X-flipped brush through the public handler.
+    _select_brush(placement, int(brushes["mirrored"]))
+    _check(bool(placement._selected_slope_flip_h),
+        "X-flip brush sets _selected_slope_flip_h=true before tab switch")
+    _check(String(placement._selected_slope_key) == SET_KEY,
+        "X-flip brush records grouping key before tab switch")
+
+    # Simulate the main.gd tab-switch cycle: leave Placement, come back,
+    # re-populating the palette from groupings before restoring selection.
+    placement.set_tile_set_groupings([_grouping()])
+    placement._refresh_palette()
+
+    # After refresh, the palette must still list both slope brushes.
+    var post_brushes: Dictionary = _brush_indices(placement.entity_palette)
+    _check(post_brushes.size() == EXPECTED_BRUSH_COUNT,
+        "palette re-creates both slope brushes after tab round-trip")
+
+    # The X-flipped item must still exist with flip_h=true metadata.
+    _check(post_brushes.has("mirrored"), "mirrored brush survives tab round-trip")
+    if post_brushes.has("mirrored"):
+        var mirrored_meta: Variant = placement.entity_palette.get_item_metadata(int(post_brushes["mirrored"]))
+        var mirrored: Dictionary = mirrored_meta as Dictionary
+        _check(bool(mirrored.get("flip_h", false)), "mirrored metadata carries flip_h=true")
+
+    # After refresh, selection state must still be X-flip (internal state survives).
+    _check(bool(placement._selected_slope_flip_h),
+        "_selected_slope_flip_h still true after tab round-trip")
+    _check(String(placement._selected_slope_key) == SET_KEY,
+        "_selected_slope_key still X-flip grouping after tab round-trip")
+
+
 # Builds one valid world-archive grouping from constants, with a distinct key per cell.
 func _grouping() -> TileSetGrouping:
     var grouping: TileSetGrouping = TileSetGrouping.new()
@@ -222,5 +261,8 @@ func _run() -> void:
     var entity_def: Dictionary = placement._entity_defs[ENTITY_PALETTE_INDEX]
     _select_brush(placement, ENTITY_PALETTE_INDEX)
     _check_footprint(placement, int(entity_def["width_tiles"]), float(entity_def["height_tiles"]), false, "entity")
+
+    # Tab-round-trip: X-flip slope selection must survive a set_tile_set_groupings + _refresh_palette cycle.
+    _test_tab_round_trip_preserves_xflip(placement)
 
     _finish()
