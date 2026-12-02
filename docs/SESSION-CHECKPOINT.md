@@ -1,6 +1,6 @@
 # Session Checkpoint -- Slope Brush Visibility Fix (#263)
 
-## CURRENT STATE: Completed Features #265, #266 (erase by brush size, Ctrl+S save, Ctrl+O reload with dirty flag); issue #266 closed) / NEXT MOVE
+## CURRENT STATE: Completed Features #265, #266 (erase by brush size, Ctrl+S save, Ctrl+O reload with dirty flag); issues #266, #261 closed) / NEXT MOVE
 
 > This block is the single authoritative resume point. It **supersedes** every
 > `## Active step`, `## Next move` and `## SUPERSEDED` heading further down, which are
