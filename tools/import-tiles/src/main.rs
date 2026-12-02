@@ -463,6 +463,73 @@ fn fn_find_content_right_edge(gray: &image::GrayImage, image_width: u32, image_h
     }
 }
 
+// Detect cell pitch from repeated seams to avoid false boundaries inside content areas.
+// Collect candidate blank positions and find consistent spacing.
+fn find_pitch_w(
+    gray: &image::GrayImage,
+    start_col: u32,
+    end_col: u32,
+    top: u32,
+    bottom: u32,
+    threshold: i32,
+    max_pitch_px: u32,
+) -> u32 {
+    let blank_cols: Vec<u32> = ((start_col + 1)..end_col.min(start_col + max_pitch_px + 1))
+        .filter(|&col| !col_has_content(gray, col, top, bottom, threshold))
+        .collect();
+    pitch_from_seams(blank_cols, max_pitch_px)
+}
+
+fn find_pitch_h(
+    gray: &image::GrayImage,
+    start_row: u32,
+    end_row: u32,
+    left: u32,
+    right: u32,
+    threshold: i32,
+    max_pitch_px: u32,
+) -> u32 {
+    let blank_rows: Vec<u32> = ((start_row + 1)..end_row.min(start_row + max_pitch_px + 1))
+        .filter(|&row| !row_has_content(gray, row, left, right, threshold))
+        .collect();
+    pitch_from_seams(blank_rows, max_pitch_px)
+}
+
+fn pitch_from_seams(blank_positions: Vec<u32>, max_pitch_px: u32) -> u32 {
+    // Need at least 2 blank positions to determine a pitch.
+    if blank_positions.len() < 2 {
+        return max_pitch_px;
+    }
+    // Calculate spacings between consecutive blank positions.
+    let mut spacings: Vec<u32> = Vec::new();
+    for i in 1..blank_positions.len() {
+        spacings.push(blank_positions[i] - blank_positions[i - 1]);
+    }
+    // Find the most common spacing (mode).
+    if spacings.is_empty() {
+        return max_pitch_px;
+    }
+    let mut freq: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+    for &spacing in &spacings {
+        *freq.entry(spacing).or_insert(0) += 1;
+    }
+    let mut best_spacing: u32 = max_pitch_px;
+    let mut best_count: usize = 0;
+    for (spacing, count) in &freq {
+        if *count > best_count {
+            best_count = *count;
+            best_spacing = *spacing;
+        }
+    }
+    // Use the most common spacing as the pitch, but only if it appears in at least
+    // a third of the candidate positions (stable seam, not a fluke).
+    if best_count >= spacings.len() / 3 {
+        best_spacing
+    } else {
+        max_pitch_px
+    }
+}
+
 // Reduce the sheet to its content rectangle and source pitch: coarse window scans locate the
 // four edges, then the pixel scans refine each one. A zero-sized sheet returns zeroed bounds.
 fn detect_content_bounds(img: &RgbaImage) -> ContentBounds {
@@ -486,38 +553,27 @@ fn detect_content_bounds(img: &RgbaImage) -> ContentBounds {
     let left_pixel: u32 = fn_find_content_left_edge(&gray, image_width, image_height);
     let right_pixel: u32 = fn_find_content_right_edge(&gray, image_width, image_height);
 
-    // The first empty column or row after the content start gives the cell pitch.
+    // Detect cell pitch from repeated seams to avoid false boundaries inside content areas.
+    // Collect candidate blank positions and find consistent spacing.
     let max_pitch_px: u32 = MAX_DETECTED_PITCH_PX.min(image_width).min(image_height);
-    let pitch_w: u32 = match left_pixel + 1 < image_width {
-        true => ((left_pixel + 1)..image_width.min(left_pixel + max_pitch_px + 1))
-            .find(|&blank_col| {
-                !col_has_content(
-                    &gray,
-                    blank_col,
-                    top_pixel,
-                    bottom_pixel,
-                    CONTENT_LUMA_VARIATION_THRESHOLD,
-                )
-            })
-            .map(|blank_col| blank_col - left_pixel)
-            .unwrap_or(max_pitch_px),
-        false => 1,
-    };
-    let pitch_h: u32 = match top_pixel + 1 < image_height {
-        true => ((top_pixel + 1)..image_height.min(top_pixel + max_pitch_px + 1))
-            .find(|&blank_row| {
-                !row_has_content(
-                    &gray,
-                    blank_row,
-                    left_pixel,
-                    right_pixel,
-                    CONTENT_LUMA_VARIATION_THRESHOLD,
-                )
-            })
-            .map(|blank_row| blank_row - top_pixel)
-            .unwrap_or(max_pitch_px),
-        false => 1,
-    };
+    let pitch_w: u32 = find_pitch_w(
+        &gray,
+        left_pixel + 1,
+        image_width,
+        top_pixel,
+        bottom_pixel,
+        CONTENT_LUMA_VARIATION_THRESHOLD,
+        max_pitch_px,
+    );
+    let pitch_h: u32 = find_pitch_h(
+        &gray,
+        top_pixel + 1,
+        image_height,
+        left_pixel,
+        right_pixel,
+        CONTENT_LUMA_VARIATION_THRESHOLD,
+        max_pitch_px,
+    );
 
     ContentBounds {
         left: left_pixel,
